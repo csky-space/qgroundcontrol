@@ -684,6 +684,9 @@ HEADERS += \
     src/DropController/DropController.h \
     src/SignalQualityMonitor/SignalQualityMonitor.h \
     src/comm/TCPServerLink.h \
+    src/RCMappingManager/RCMappingManager.h \
+    src/RCMappingManager/RCMappingSourceType.h \
+    src/RCMappingManager/RCRangeMapper.h \
     src/EKF/EKFController.h \
     src/QGC.h \
     src/QGCApplication.h \
@@ -961,6 +964,9 @@ SOURCES += \
     src/DropController/DropController.cc \
     src/comm/TCPServerLink.cc \
     src/SignalQualityMonitor/SignalQualityMonitor.cc \
+    src/RCMappingManager/RCMappingManager.cc \
+    src/RCMappingManager/RCMappingSourceType.cc \
+    src/RCMappingManager/RCRangeMapper.cc \
     src/EKF/EKFController.cc \
     src/QGC.cc \
     src/QGCApplication.cc \

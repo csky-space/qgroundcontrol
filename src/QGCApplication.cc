@@ -113,6 +113,7 @@
 #include "CameraTester/CameraTester.h"
 #include "DataLossTester/DataLossTester.h"
 #include "DropController/DropController.h"
+#include "RCMappingManager/RCMappingManager.h"
 
 #if defined(QGC_ENABLE_PAIRING)
 #include "PairingManager.h"
@@ -488,8 +489,10 @@ void QGCApplication::_initCommon()
     qmlRegisterUncreatableType<AntennaController>   (kQGroundControl,                       1, 0, "AntennaController",          kRefOnly);
     qmlRegisterUncreatableType<CameraTester>        (kQGroundControl,                       1, 0, "CameraTester",             kRefOnly);
     qmlRegisterUncreatableType<DataLossTester>      (kQGroundControl,                       1, 0, "DataLossTester",             kRefOnly);
-    qmlRegisterUncreatableType<DropController>      (kQGroundControl,                       1, 0, "DropController",             kRefOnly);
     qmlRegisterUncreatableType<Servo>               (kQGroundControl,                       1, 0, "Servo",                      kRefOnly);
+    qmlRegisterUncreatableType<DropController>      (kQGroundControl,                       1, 0, "DropController",             kRefOnly);
+    qmlRegisterUncreatableType<RCMappingManager>    (kQGroundControl,                       1, 0, "RCMappingManager",           kRefOnly);
+    qmlRegisterUncreatableType<RCRangeMapper>       (kQGroundControl,                       1, 0, "RCRangeMapper",              kRefOnly);
     qmlRegisterUncreatableType<EKFController>       (kQGroundControl,                       1, 0, "EKFController",              kRefOnly);
     qmlRegisterUncreatableType<FlightPathSegment>   (kQGroundControl,                       1, 0, "FlightPathSegment",          kRefOnly);
     qmlRegisterUncreatableType<QmlObjectListModel>  (kQGroundControl,                       1, 0, "QmlObjectListModel",         kRefOnly);
