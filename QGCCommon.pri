@@ -184,6 +184,14 @@ exists ($$PWD/.git) {
         VERSION         = $$section(VERSION, ".", 0, 3)
     }
 
+    # Pull the version info from the last annotated version tag. Format: csky-v#.#.#
+    contains(GIT_DESCRIBE, ^csky-v[0-9]+.[0-9]+.[0-9]+.*) {
+        APP_VERSION_STR = $${GIT_DESCRIBE}
+        VERSION         = $$replace(GIT_DESCRIBE, "csky-v", "")
+        VERSION         = $$replace(VERSION, "-", ".")
+        VERSION         = $$section(VERSION, ".", 0, 3)
+    }
+
     DailyBuild {
         APP_VERSION_STR = "Daily $${GIT_BRANCH}:$${GIT_HASH} $${GIT_TIME}"
     }
