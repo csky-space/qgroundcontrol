@@ -125,7 +125,10 @@ bool TCPLink::_hardwareConnect()
         // Whether a failed connection emits an error signal or not is platform specific.
         // So in cases where it is not emitted, we emit one ourselves.
         if (errorSpy.count() == 0) {
-            emit communicationError(tr("Link Error"), tr("Error on link %1. Connection failed").arg(_config->name()));
+            // Omit default tcp link errors, as it is supposed to autoconnect at the start and likely to fail.
+            if (!_tcpConfig->isAutoConnect() || _tcpConfig->name() != "Default TCP Link") {
+                emit communicationError(tr("Link Error"), tr("Error on link %1. Connection failed").arg(_config->name()));
+            }
         }
         delete _socket;
         _socket = nullptr;
@@ -139,7 +142,10 @@ bool TCPLink::_hardwareConnect()
 void TCPLink::_socketError(QAbstractSocket::SocketError socketError)
 {
     Q_UNUSED(socketError);
-    emit communicationError(tr("Link Error"), tr("Error on link %1. Error on socket: %2.").arg(_config->name()).arg(_socket->errorString()));
+    // Omit default tcp link errors, as it is supposed to autoconnect at the start and likely to fail.
+    if (!_tcpConfig->isAutoConnect() || _tcpConfig->name() != "Default TCP Link") {
+        emit communicationError(tr("Link Error"), tr("Error on link %1. Error on socket: %2.").arg(_config->name()).arg(_socket->errorString()));
+    }
 }
 
 /**

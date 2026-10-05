@@ -179,6 +179,24 @@ Rectangle {
                             }
 
                             FactCheckBox {
+                                id:         showReturnCourseCheckbox
+                                text:       qsTr("Show return course on compass")
+                                visible:    _showReturnCourseCompass.visible
+                                fact:       _showReturnCourseCompass
+
+                                property Fact _showReturnCourseCompass: QGroundControl.settingsManager.flyViewSettings.showReturnCourseOnCompass
+                            }
+
+                            FactCheckBox {
+                                text:       qsTr("Allow seting return course from compass")
+                                visible:    _setReturnCourseCompass.visible
+                                fact:       _setReturnCourseCompass
+                                enabled:    showReturnCourseCheckbox.checked
+
+                                property Fact _setReturnCourseCompass: QGroundControl.settingsManager.flyViewSettings.setReturnCourseCompass
+                            }
+
+                            FactCheckBox {
                                 text:       qsTr("Show simple camera controls (DIGICAM_CONTROL)")
                                 visible:    _showDumbCameraControl.visible
                                 fact:       _showDumbCameraControl

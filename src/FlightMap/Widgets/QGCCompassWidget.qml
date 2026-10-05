@@ -279,6 +279,12 @@ Item {
             MouseArea {
                 id:           compassMouseArea
                 anchors.fill: parent
+                enabled:      QGroundControl.settingsManager &&
+                              QGroundControl.settingsManager.flyViewSettings &&
+                              QGroundControl.settingsManager.flyViewSettings.showReturnCourseOnCompass &&
+                              QGroundControl.settingsManager.flyViewSettings.showReturnCourseOnCompass.value &&
+                              QGroundControl.settingsManager.flyViewSettings.setReturnCourseCompass &&
+                              QGroundControl.settingsManager.flyViewSettings.setReturnCourseCompass.value
 
                 function setAngleFromMousePosition(x, y) {
                     if(!returnMarker.returnCourseFact) {

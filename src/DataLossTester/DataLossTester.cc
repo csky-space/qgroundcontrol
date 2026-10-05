@@ -129,38 +129,21 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
             MAV_STATE_ACTIVE);
     });
 
-    addMessage(1, "COMMAND_LONG — ARM/DISARM", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(1, "COMMAND_LONG — MAV_CMD_REQUEST_MESSAGE", [systemId, componentId](mavlink_message_t& msg) {
         mavlink_msg_command_long_pack(
             systemId, componentId, &msg,
-            1, 1, MAV_CMD_COMPONENT_ARM_DISARM, 0,
+            1, 1, MAV_CMD_REQUEST_MESSAGE, 0,
             1.0f, 0, 0, 0, 0, 0, 0);
     });
 
-    addMessage(2, "COMMAND_LONG — TAKEOFF", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(2, "COMMAND_LONG — MAV_CMD_SET_MESSAGE_INTERVAL ", [systemId, componentId](mavlink_message_t& msg) {
         mavlink_msg_command_long_pack(
             systemId, componentId, &msg,
-            1, 1, MAV_CMD_NAV_TAKEOFF, 0,
+            1, 1, MAV_CMD_SET_MESSAGE_INTERVAL, 0,
             0.0f, 0, 0, 0, 0, 0, 10.0f);
     });
 
-    addMessage(3, "COMMAND_INT — WAYPOINT", [systemId, componentId](mavlink_message_t& msg) {
-        mavlink_msg_command_int_pack(
-            systemId, componentId, &msg,
-            1, 1,
-            MAV_FRAME_GLOBAL_RELATIVE_ALT_INT,
-            MAV_CMD_NAV_WAYPOINT,
-            0, 1,
-            0, 0, 0, 0,
-            473977000, 85450000, 100.0f);
-    });
-
-    addMessage(4, "SET_MODE", [systemId, componentId](mavlink_message_t& msg) {
-        mavlink_msg_set_mode_pack(
-            systemId, componentId, &msg,
-            1, MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, 4);
-    });
-
-    addMessage(5, "BATTERY_STATUS", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(3, "BATTERY_STATUS", [systemId, componentId](mavlink_message_t& msg) {
         uint16_t voltages[10]    = {12400, 12390, 12410, 12395,
                                  12405, 12398, 12402, 12393,
                                  12407, 12401};
@@ -173,74 +156,74 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
             voltages_ext, 0, 0);
     });
 
-    addMessage(6, "SYSTEM_TIME", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(4, "SYSTEM_TIME", [systemId, componentId](mavlink_message_t& msg) {
         mavlink_msg_system_time_pack(
             systemId, componentId, &msg,
             1234567890123456ULL, 987654321u);
     });
 
-    addMessage(7, "STATUSTEXT", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(5, "STATUSTEXT", [systemId, componentId](mavlink_message_t& msg) {
         const char text[] = "DataLossTester payload ABCDEFG 0123456789";
         mavlink_msg_statustext_pack(
             systemId, componentId, &msg,
             MAV_SEVERITY_INFO, text, 1, 0);
     });
 
-    addMessage(8, "ATTITUDE", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(6, "ATTITUDE", [systemId, componentId](mavlink_message_t& msg) {
         mavlink_msg_attitude_pack(
             systemId, componentId, &msg,
             1000, 0.1f, -0.2f, 1.57f,
             0.01f, -0.02f, 0.5f);
     });
 
-    addMessage(9, "VFR_HUD", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(7, "VFR_HUD", [systemId, componentId](mavlink_message_t& msg) {
         mavlink_msg_vfr_hud_pack(
             systemId, componentId, &msg,
             12.5f, 13.7f, 270, 55, 120.5f, 1.2f);
     });
 
-    addMessage(10, "PARAM_VALUE", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(8, "PARAM_VALUE", [systemId, componentId](mavlink_message_t& msg) {
         char paramId[16] = "TEST_PARAM_1234";
         mavlink_msg_param_value_pack(
             systemId, componentId, &msg,
             paramId, 42.42f, MAV_PARAM_TYPE_REAL32, 128, 5);
     });
 
-    addMessage(11, "ENCAPSULATED_DATA (253 B)", [systemId, componentId](mavlink_message_t& msg) {
-        uint8_t data[253];
-        for (int i = 0; i < 253; ++i) {
-            data[i] = static_cast<uint8_t>((i * 7 + 1) & 0xFF);
-        }
-        if (data[252] == 0) data[252] = 0xA5;
-        mavlink_msg_encapsulated_data_pack(
-            systemId, componentId, &msg, 0, data);
-    });
+    // addMessage(9, "ENCAPSULATED_DATA (253 B)", [systemId, componentId](mavlink_message_t& msg) {
+    //     uint8_t data[253];
+    //     for (int i = 0; i < 253; ++i) {
+    //         data[i] = static_cast<uint8_t>((i * 7 + 1) & 0xFF);
+    //     }
+    //     if (data[252] == 0) data[252] = 0xA5;
+    //     mavlink_msg_encapsulated_data_pack(
+    //         systemId, componentId, &msg, 0, data);
+    // });
 
-    addMessage(12, "RC_CHANNELS_OVERRIDE ", [systemId, componentId](mavlink_message_t& msg) {
+    addMessage(10, "RC_CHANNELS_OVERRIDE ", [systemId, componentId](mavlink_message_t& msg) {
         static QRandomGenerator rng(QRandomGenerator::global()->generate());
 
         mavlink_rc_channels_override_t rc{};
         rc.target_system    = 1;
         rc.target_component = 1;
 
-        rc.chan1_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan2_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan3_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan4_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan5_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan6_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan7_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan8_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan9_raw  = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan10_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan11_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan12_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan13_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan14_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan15_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan16_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan17_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
-        rc.chan18_raw = static_cast<uint16_t>(rng.bounded(1000, 2001));
+        rc.chan1_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan2_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan3_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan4_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan5_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan6_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan7_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan8_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan9_raw  = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan10_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan11_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan12_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan13_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan14_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan15_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan16_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan17_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
+        rc.chan18_raw = static_cast<uint16_t>(rng.bounded(1000, 1100));
 
         mavlink_msg_rc_channels_override_encode(systemId, componentId, &msg, &rc);
     });

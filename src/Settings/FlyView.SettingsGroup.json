@@ -42,6 +42,18 @@
     "default":     false
 },
 {
+    "name":             "showReturnCourseOnCompass",
+    "shortDesc": "Sould return cource be displayed on compass",
+    "type":             "bool",
+    "default":     true
+},
+{
+    "name":             "setReturnCourseCompass",
+    "shortDesc": "Allow setting return course from compass",
+    "type":             "bool",
+    "default":     true
+},
+{
     "name":             "keepMapCenteredOnVehicle",
     "shortDesc": "Keep map centered on vehicle",
     "type":             "bool",
