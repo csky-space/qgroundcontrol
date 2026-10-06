@@ -76,20 +76,26 @@ Item {
                 }
             }
 
-            function getBatteryPercentageText() {
-                if (!isNaN(battery.percentRemaining.rawValue)) {
-                    if (battery.percentRemaining.rawValue > 98.9) {
-                        return qsTr("100%")
-                    } else {
-                        return battery.percentRemaining.valueString + battery.percentRemaining.units
-                    }
-                } else if (!isNaN(battery.voltage.rawValue)) {
-                    return battery.voltage.valueString + battery.voltage.units
-                } else if (battery.chargeState.rawValue !== MAVLink.MAV_BATTERY_CHARGE_STATE_UNDEFINED) {
-                    return battery.chargeState.enumStringValue
+        function getBatteryPercentText() {
+            if (!isNaN(battery.percentRemaining.rawValue)) {
+                if (battery.percentRemaining.rawValue > 98.9) {
+                    return qsTr("100%")
+                } else {
+                    return battery.percentRemaining.valueString + battery.percentRemaining.units
                 }
-                return ""
+            } else if (battery.chargeState.rawValue !== MAVLink.MAV_BATTERY_CHARGE_STATE_UNDEFINED) {
+                return battery.chargeState.enumStringValue
             }
+            return "- %"
+        }
+
+        function getBatteryVoltageText() {
+            if (!isNaN(battery.voltage.rawValue)) {
+                return battery.voltage.valueString + " " + battery.voltage.units
+            }
+            return "- v"
+        }
+
 
             QGCColoredImage {
                 anchors.top:        parent.top
@@ -101,11 +107,22 @@ Item {
                 color:              getBatteryColor()
             }
 
-            QGCLabel {
-                text:                   getBatteryPercentageText()
-                font.pointSize:         ScreenTools.mediumFontPointSize
-                color:                  getBatteryColor()
+            Column {
                 anchors.verticalCenter: parent.verticalCenter
+                spacing:                -2
+
+                QGCLabel {
+                    text:           getBatteryPercentText()
+                    visible:        text !== ""
+                    font.pointSize: ScreenTools.mediumFontPointSize * 0.85
+                    color:          getBatteryColor()
+                }
+                QGCLabel {
+                    text:           getBatteryVoltageText()
+                    visible:        text !== ""
+                    font.pointSize: ScreenTools.mediumFontPointSize * 0.85
+                    color:          getBatteryColor()
+                }
             }
         }
     }
