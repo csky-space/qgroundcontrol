@@ -74,6 +74,7 @@ Item {
         clip:                   true
         Loader {
             id:                 pageLoader
+            anchors.fill:       parent
         }
     }
 
