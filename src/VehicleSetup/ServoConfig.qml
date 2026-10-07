@@ -31,6 +31,7 @@ SetupPage {
     property var activeVehicle:     QGroundControl.multiVehicleManager.activeVehicle
     property var servoController:   activeVehicle.servoController
     property bool isEditingEnabled: false
+    property bool isControlEnabled: false
 
     Component {
         id: pageComponent
@@ -51,6 +52,15 @@ SetupPage {
                         servoPage.isEditingEnabled = checked
                     }
                 }
+
+                QGCCheckBox {
+                    id:        controlsToggle
+                    text:      qsTr("Enable control")
+                    checked:   servoPage.isControlEnabled
+                    onClicked: {
+                        servoPage.isControlEnabled = checked
+                    }
+                }
             }
 
             GridView {
@@ -59,7 +69,7 @@ SetupPage {
                 Layout.fillWidth:  true
                 Layout.fillHeight: true
                 cellWidth:         320
-                cellHeight:        120
+                cellHeight:        servoPage.isControlEnabled ? 190 : 120
                 flow:              GridView.FlowLeftToRight
                 clip:              true
 
@@ -167,6 +177,74 @@ SetupPage {
                                     Layout.alignment:      Qt.AlignVCenter
                                     enabled:               servoPage.isEditingEnabled
                                     indexModel:            false
+                                }
+                            }
+                        }
+
+                        GridLayout {
+                            columns:       2
+                            columnSpacing: ScreenTools.defaultFontPixelWidth
+                            rowSpacing:    ScreenTools.defaultFontPixelHeight * 0.25
+                            visible:       servoPage.isControlEnabled
+
+                            QGCButton {
+                                text:      qsTr("Set Min")
+                                Layout.columnSpan:  1
+                                Layout.fillWidth:   true
+                                Layout.preferredWidth: 0
+                                enabled: servo.minValueFact ? true : false
+
+                                onClicked: {
+                                    var v = Number(servo.minValueFact.value);
+                                    if (isNaN(v)) {
+                                        return;
+                                    }
+                                    servoController.setServoValue(servo.index, v);
+                                }
+                            }
+                            QGCButton {
+                                text:      qsTr("Set Max")
+                                Layout.columnSpan:  1
+                                Layout.fillWidth:   true
+                                Layout.preferredWidth: 0
+                                enabled: servo.maxValueFact ? true : false
+
+                                onClicked: {
+                                    var v = Number(servo.maxValueFact.value);
+                                    if (isNaN(v)) {
+                                        return;
+                                    }
+                                    servoController.setServoValue(servo.index, v);
+                                }
+                            }
+                            QGCButton {
+                                text:      qsTr("Set Value")
+                                Layout.columnSpan:  1
+                                Layout.fillWidth:   true
+                                Layout.preferredWidth: 0
+                                enabled: (servo.minValueFact && servo.maxValueFact)
+
+                                onClicked: {
+                                    let v = Number(servoValueField.text)
+                                    if (isNaN(v)) {
+                                        return;
+                                    }
+                                    v = Math.min(Math.max(v, 0), 65535);
+                                    servoController.setServoValue(servo.index, v);
+                                }
+                            }
+                            QGCTextField {
+                                id:                 servoValueField
+                                text:               servo.minValueFact ? servo.minValueFact.value : "1000"
+                                placeholderText:    servo.minValueFact ? servo.minValueFact.value : "1000"
+                                Layout.columnSpan:  1
+                                Layout.fillWidth:   true
+                                Layout.preferredWidth: 0
+                                inputMethodHints:   Qt.ImhDigitsOnly
+
+                                validator: IntValidator {
+                                    bottom: 0
+                                    top:    65535
                                 }
                             }
                         }

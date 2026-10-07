@@ -140,6 +140,77 @@ QVariantList ServoController::servoModel() const {
     return _servoModel;
 }
 
+#include <QGCApplication.h>
+#include <ParameterManager.h>
+#include <cmath>
+#include <algorithm>
+
+void ServoController::setServoValue(quint32 index, quint16 value) {
+    if (!_vehicle) {
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: vehicle is unset. Command ignored for servo" << index;
+        return;
+    }
+
+    Servo* servo = _findServo(static_cast<uint16_t>(index));
+    if (!servo) {
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: failed to find servo. Command ignored for servo" << index;
+        return;
+    }
+
+    if (!servo->minValueFact() || !servo->maxValueFact()) {
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: min/max fact missing. Command ignored for servo:" << index;
+        return;
+    }
+
+    bool ok = false;
+
+    int minVal = servo->minValueFact()->rawValue().toInt(&ok);
+    if (!ok) {
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: failed to read min value as int. Command ignored for servo:" << index;
+        return;
+    }
+
+    int maxVal = servo->maxValueFact()->rawValue().toInt(&ok);
+    if (!ok) {
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: failed to read max value as int. Command ignored for servo:" << index;
+        return;
+    }
+
+    if (minVal > maxVal) {
+        std::swap(minVal, maxVal);
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: min is greater than max. Command ignored for servo:" << index;
+    }
+
+    if (minVal < 0) {
+        minVal = 0;
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: min is clamped to 0. servo:" << index;
+    }
+
+    if (maxVal > UINT16_MAX) {
+        maxVal = UINT16_MAX;
+        qCDebug(ServoControllerLog) << "ServoController: setServoValue: max is clamped to UINT16_MAX(65535). servo:" << index;
+    }
+
+    const quint16 clamped = static_cast<quint16>(qBound(minVal, static_cast<int>(value), maxVal));
+
+    if (clamped != value) {
+        qCDebug(ServoControllerLog)
+            << "ServoController: setServoValue: value" << value << "clamped to" << clamped
+            << "for servo" << (index + 1)
+            << "range [" << minVal << "," << maxVal << "]";
+    }
+
+    _vehicle->sendMavCommand(
+        _vehicle->defaultComponentId(),
+        MAV_CMD_DO_SET_SERVO,
+        true,
+        static_cast<float>(index + 1),
+        static_cast<float>(clamped)
+    );
+
+    qCDebug(ServoControllerLog) << "ServoController: setServoValue: value" << value << " sent to servo" << (index + 1);
+}
+
 void ServoController::_mavlinkMessageReceived(const mavlink_message_t& message) {
     if (message.msgid == MAVLINK_MSG_ID_SERVO_OUTPUT_RAW) {
         _handleServoOutputRaw(message);

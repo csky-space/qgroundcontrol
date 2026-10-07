@@ -98,6 +98,8 @@ public:
     bool          initialized () const;
     QVariantList  servoModel  () const;
 
+    Q_INVOKABLE void setServoValue(quint32 index, quint16 value);
+
 private slots:
     void _mavlinkMessageReceived(const mavlink_message_t& message);
     void _onParametersReadyChanged(bool parametersReady);
