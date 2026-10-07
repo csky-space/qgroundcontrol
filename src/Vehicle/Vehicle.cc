@@ -3216,11 +3216,20 @@ bool Vehicle::_sendMavCommandShouldRetry(MAV_CMD command)
     }
 }
 
-bool Vehicle::_commandCanBeDuplicated(MAV_CMD command)
+bool Vehicle::_commandCanBeDuplicated(MAV_CMD command, bool showError)
 {
     // For some commands we don't care about response as much as we care about sending them regularly.
     // This test avoids commands not being sent due to an ACK not being received yet.
     // MOTOR_TEST in ardusub is a case where we need a constant stream of commands so it doesn't time out.
+
+    if(!showError) {
+        switch (command) {
+        case MAV_CMD_SET_CAMERA_ZOOM:
+            return true;
+        default: break;
+        }
+    }
+
     switch (command) {
     case MAV_CMD_DO_MOTOR_TEST:
         return true;
@@ -3242,7 +3251,7 @@ void Vehicle::_sendMavCommandWorker(
     // which this code can't handle.
     // We also can't send the majority of commands again if we are already waiting for a response from that same command. If we did that we would not be able to discern
     // which ack was associated with which command.
-    if ((targetCompId == MAV_COMP_ID_ALL) || (isMavCommandPending(targetCompId, command) && !_commandCanBeDuplicated(command))) {
+    if ((targetCompId == MAV_COMP_ID_ALL) || (isMavCommandPending(targetCompId, command) && !_commandCanBeDuplicated(command, showError))) {
         bool    compIdAll       = targetCompId == MAV_COMP_ID_ALL;
         QString rawCommandName  = _toolbox->missionCommandTree()->rawName(command);
 
