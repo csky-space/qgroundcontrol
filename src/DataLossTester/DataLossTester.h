@@ -1,103 +1,36 @@
 #ifndef C_DATA_LOSS_TESTER_H
 #define C_DATA_LOSS_TESTER_H
 
-#include <functional>
-
 #include <QLoggingCategory>
 #include <QObject>
 #include <QVariant>
 #include <QQmlEngine>
-#include <QTcpSocket>
 #include <QTimer>
 #include <QVector>
 
 #include "QGCToolbox.h"
-#include "QGCMAVLink.h"
+
+#include "DataLossTransport.h"
+#include "TestMessageInfo.h"
 
 Q_DECLARE_LOGGING_CATEGORY(DataLossTesterLog)
-
-class TestMessageInfo : public QObject {
-    Q_OBJECT
-
-public:
-    TestMessageInfo(QString name, std::function<void(mavlink_message_t&)> packCallback);
-
-    Q_PROPERTY(QString name           READ name                                                            CONSTANT)
-    Q_PROPERTY(quint32 sent           READ sent                               NOTIFY sentChanged                   )
-    Q_PROPERTY(quint32 received       READ received                           NOTIFY receivedChanged               )
-    Q_PROPERTY(quint32 seqLost        READ seqLost                            NOTIFY seqLostChanged                )
-    Q_PROPERTY(quint32 timeoutLost    READ timeoutLost                        NOTIFY timeoutLostChanged            )
-    Q_PROPERTY(double  rttAvgMs       READ rttAvgMs                           NOTIFY rttAvgMsChanged               )
-    Q_PROPERTY(double  rttP50Ms       READ rttP50Ms                           NOTIFY rttPercentilesChanged         )
-    Q_PROPERTY(double  rttP95Ms       READ rttP95Ms                           NOTIFY rttPercentilesChanged         )
-    Q_PROPERTY(double  rttP99Ms       READ rttP99Ms                           NOTIFY rttPercentilesChanged         )
-    Q_PROPERTY(double  rttMaxMs       READ rttMaxMs                           NOTIFY rttPercentilesChanged         )
-    Q_PROPERTY(bool    active         READ active         WRITE setActive     NOTIFY activeChanged                 )
-
-    QString name() const;
-    quint32 sent() const;
-    quint32 received() const;
-    quint32 seqLost() const;
-    quint32 timeoutLost() const;
-    double  rttAvgMs() const;
-    double  rttP50Ms() const;
-    double  rttP95Ms() const;
-    double  rttP99Ms() const;
-    double  rttMaxMs() const;
-    bool    active() const;
-
-    void setActive(bool state);
-
-    void resetStatictics();
-    void incrementSent();
-    void incrementReceived();
-    void incrementSeqLost();
-    void incrementTimeoutLost();
-    void addRttSample(double ms);
-
-    void packMessage(mavlink_message_t& msg);
-    void finalizeRttStatistics();
-
-signals:
-    void sentChanged();
-    void receivedChanged();
-    void seqLostChanged();
-    void timeoutLostChanged();
-    void rttAvgMsChanged();
-    void rttPercentilesChanged();
-    void activeChanged();
-
-private:
-    QString _name = "UNDEFINED";
-    quint32 _sent = 0;
-    quint32 _received = 0;
-    quint32 _seqLost = 0;
-    quint32 _timeoutLost = 0;
-    bool    _active = true;
-
-    QVector<double> _rttSamples;
-    double  _rttSumMs = 0.0;
-    quint32 _rttCount = 0;
-    bool    _rttPercentilesValid = false;
-    double  _rttP50Ms = 0.0;
-    double  _rttP95Ms = 0.0;
-    double  _rttP99Ms = 0.0;
-    double  _rttMaxMs = 0.0;
-
-    std::function<void(mavlink_message_t&)> _packCallback = nullptr;
-};
-
-Q_DECLARE_METATYPE(TestMessageInfo*)
 
 class DataLossTester : public QGCTool {
     Q_OBJECT
 
 public:
+    enum TransportType {
+        TcpTransport = 0,
+        UdpTransport = 1
+    };
+    Q_ENUM(TransportType)
+
     DataLossTester(QGCApplication* app, QGCToolbox* toolbox);
     virtual ~DataLossTester();
 
     virtual void setToolbox(QGCToolbox *toolbox);
 
+    Q_PROPERTY(TransportType transportType            READ transportType            WRITE setTransportType       NOTIFY transportTypeChanged)
     Q_PROPERTY(QString       address                  READ address                  WRITE setAddress             NOTIFY addressChanged)
     Q_PROPERTY(quint16       port                     READ port                     WRITE setPort                NOTIFY portChanged)
     Q_PROPERTY(quint32       packetsPerTest           READ packetsPerTest           WRITE setPacketsPerTest      NOTIFY packetsPerTestChanged)
@@ -116,26 +49,36 @@ public:
     Q_PROPERTY(bool          allMessagesEnabled       READ allMessagesEnabled                                    NOTIFY allMessagesEnabledChanged)
     Q_PROPERTY(QVariantList  messagesModel            READ messagesModel                                         NOTIFY messagesModelChanged)
     Q_PROPERTY(double        elapsedSeconds           READ elapsedSeconds                                        NOTIFY elapsedSecondsChanged)
+    Q_PROPERTY(double        packetsSentPerSec        READ packetsSentPerSec                                     NOTIFY speedStatsChanged)
+    Q_PROPERTY(double        packetsReceivedPerSec    READ packetsReceivedPerSec                                 NOTIFY speedStatsChanged)
+    Q_PROPERTY(double        bytesSentPerSec          READ bytesSentPerSec                                       NOTIFY speedStatsChanged)
+    Q_PROPERTY(double        bytesReceivedPerSec      READ bytesReceivedPerSec                                   NOTIFY speedStatsChanged)
 
-    QString      address() const;
-    quint16      port() const;
-    quint32      packetsPerTest() const;
-    quint32      sendInterval() const;
-    quint32      waitInterval() const;
-    bool         shouldWait() const;
-    bool         isLowLatencyMode() const;
-    qint32       packetsSent() const;
-    qint32       packetsReceived() const;
-    qint64       bytesSent() const;
-    qint64       bytesReceived() const;
-    qint32       packetsLost() const;
-    qint32       waitTimeouts() const;
-    qint32       packetsLostBySequence() const;
-    bool         connected() const;
-    bool         allMessagesEnabled() const;
-    QVariantList messagesModel() const;
-    double       elapsedSeconds() const;
+    TransportType transportType() const;
+    QString       address() const;
+    quint16       port() const;
+    quint32       packetsPerTest() const;
+    quint32       sendInterval() const;
+    quint32       waitInterval() const;
+    bool          shouldWait() const;
+    bool          isLowLatencyMode() const;
+    qint32        packetsSent() const;
+    qint32        packetsReceived() const;
+    qint64        bytesSent() const;
+    qint64        bytesReceived() const;
+    qint32        packetsLost() const;
+    qint32        waitTimeouts() const;
+    qint32        packetsLostBySequence() const;
+    bool          connected() const;
+    bool          allMessagesEnabled() const;
+    QVariantList  messagesModel() const;
+    double        elapsedSeconds() const;
+    double        packetsSentPerSec() const;
+    double        packetsReceivedPerSec() const;
+    double        bytesSentPerSec() const;
+    double        bytesReceivedPerSec() const;
 
+    void setTransportType(TransportType type);
     void setAddress(QString address);
     void setPort(quint16 port);
     void setPacketsPerTest(quint32 count);
@@ -144,11 +87,13 @@ public:
     void setShouldWait(bool state);
     void setIsLowLatencyMode(bool state);
 
-    Q_INVOKABLE void startSendingMessages();
-    Q_INVOKABLE void stopSendingMessages();
-    Q_INVOKABLE void setAllMessagesEnabled(bool enabled);
+    Q_INVOKABLE void resetSettings();
+    Q_INVOKABLE void startTest();
+    Q_INVOKABLE void stopTest();
+    Q_INVOKABLE void setAllMessagesEnabled(bool state);
 
 signals:
+    void transportTypeChanged();
     void addressChanged();
     void portChanged();
     void packetsPerTestChanged();
@@ -167,41 +112,67 @@ signals:
     void allMessagesEnabledChanged();
     void messagesModelChanged();
     void elapsedSecondsChanged();
+    void speedStatsChanged();
 
 private slots:
     void _onReadyRead();
     void _onSocketDisconnected();
-    void _onSocketError(QAbstractSocket::SocketError error);
+    void _onTransportError(const QString& errorString);
     void _onSendMessageTimeout();
     void _onWaitResponseTimeout();
     void _onMessageEnabledChanged();
 
 private:
-    QTimer _sendMessagesTimer;
-    QTimer _waitResponseTimer;
-    QTimer _disconnectTimer;
-    bool   _shouldWaitForResponse = false;
-    bool   _isWaitingForResponse = false;
-    bool   _isLowLatencyMode = true;
-    quint32 _sendInterval = 10;
-    quint32 _waitResponseInterval = 200;
-    quint32 _disconnectInterval = 1000;
-    quint32 _packetsPerTest = 1000;
-    quint32 _testPacketsSent = 0;
+    static inline const QString _defaultAddress = "127.0.0.1";
+    static inline const quint16 _defaultPort = 9000;
+    static inline const quint32 _defaultPacketsPerTest = 1000;
+    static inline const quint32 _defaultSendInterval = 50;
+    static inline const bool    _defaultIsLowLatencyMode = true;
+    static inline const bool    _defaultShouldWaitForResonse = true;
+    static inline const quint32 _defaultWaitResponseInterval = 200;
+    static inline const quint32 _disconnectInterval = 1000;
+    static inline const qint64  _speedWindowMs = 5000;
 
-    QTcpSocket* _socket        = nullptr;
-    QByteArray  _rxBuffer;
-    bool        _connected     = false;
+    QTimer  _sendMessagesTimer;
+    QTimer  _waitResponseTimer;
+    QTimer  _disconnectTimer;
+    QTimer  _statsUpdateTimer;
 
-    QString _address           = "127.0.0.1";
-    quint16 _port              = 9000;
-    qint32  _packetsSent       = 0;
-    qint32  _packetsReceived   = 0;
-    qint64  _bytesSent         = 0;
-    qint64  _bytesReceived     = 0;
-    qint32  _packetsLost       = 0;
-    qint32  _waitTimeouts      = 0;
+    QElapsedTimer _testElapsedTimer;
+
+    TransportType _transportType         = TcpTransport;
+    QString       _address               = _defaultAddress;
+    quint16       _port                  = _defaultPort;
+    quint32       _packetsPerTest        = _defaultPacketsPerTest;
+    quint32       _sendInterval          = _defaultSendInterval;
+    bool          _isLowLatencyMode      = _defaultIsLowLatencyMode;
+    bool          _shouldWaitForResponse = _defaultShouldWaitForResonse;
+    quint32       _waitResponseInterval  = _defaultWaitResponseInterval;
+
+    quint32 _testPacketsSent       = 0;
+    quint32 _testPacketsReceived   = 0;
+    qint32  _packetsSent           = 0;
+    qint32  _packetsReceived       = 0;
+    qint64  _bytesSent             = 0;
+    qint64  _bytesReceived         = 0;
+    qint32  _packetsLost           = 0;
+    qint32  _waitTimeouts          = 0;
     qint32  _packetsLostBySequence = 0;
+    double  _elapsedSeconds        = 0.0;
+
+    QVector<TestMessageInfo*> _messages;
+
+    DataLossTransport* _transport            = nullptr;
+    QByteArray         _rxBuffer             = {};
+    bool               _connected            = false;
+    bool               _isWaitingForResponse = false;
+
+    QVariantList       _messagesModel        = {};
+    TestMessageInfo*   _expectedInfo         = nullptr;
+    quint32            _nextExpectedIdx      = 0;
+    quint8             _expectedResponseSeq  = 0;
+    bool               _endReconciled        = false;
+    uint32_t           _msgTypeIndex         = 0;
 
     struct SentPacket {
         quint8 seq = 0;
@@ -209,21 +180,20 @@ private:
         qint64 sentTimeMs = 0;
     };
     QVector<SentPacket> _sentPackets;
-    quint32 _nextExpectedIdx = 0;
 
-    quint8  _expectedResponseSeq = 0;
-    quint32 _testPacketsReceived = 0;
-    bool    _endReconciled       = false;
+    struct SpeedSample {
+        qint64  timeMs          = 0;
+        qint32  packetsSent     = 0;
+        qint32  packetsReceived = 0;
+        qint64  bytesSent       = 0;
+        qint64  bytesReceived   = 0;
+    };
+    QVector<SpeedSample>    _speedHistory  = {};
 
-    uint32_t _msgTypeIndex = 0;
+    DataLossTransport* _createTransport(TransportType type);
 
-    QVariantList _messagesModel;
-    QVector<TestMessageInfo*> _messages;
-    TestMessageInfo* _expectedInfo = nullptr;
-
-    QElapsedTimer _testElapsedTimer;
-    QTimer        _statsUpdateTimer;
-    double        _elapsedSeconds    = 0.0;
+    void _saveSettings();
+    void _loadSettings();
 
     void _connectToServer();
     void _disconnectFromServer();
@@ -234,6 +204,16 @@ private:
     void _onStatsUpdateTimeout();
 
     TestMessageInfo* _nextEnabledMessage();
+
+    static const char* _settingsGroup;
+    static const char* _transportTypeKey;
+    static const char* _addressKey;
+    static const char* _portKey;
+    static const char* _packetsPerTestKey;
+    static const char* _sendIntervalKey;
+    static const char* _isLowLatencyModeKey;
+    static const char* _shouldWaitForResponseKey;
+    static const char* _waitResponseIntervalKey;
 };
 
 #endif // C_DATA_LOSS_TESTER_H

@@ -62,6 +62,38 @@ AnalyzePage {
                     }
 
                     QGCLabel {
+                        text: qsTr("Transport:")
+                    }
+                    QGCComboBox {
+                        id:                transportCombo
+                        Layout.columnSpan: 1
+                        Layout.fillWidth:  true
+                        enabled:           !QGroundControl.dataLossTester.connected
+
+                        model: [
+                            qsTr("TCP"),
+                            qsTr("UDP")
+                        ]
+
+                        Component.onCompleted: {
+                            currentIndex = QGroundControl.dataLossTester.transportType
+                        }
+
+                        Connections {
+                            target: QGroundControl.dataLossTester
+                            function onTransportTypeChanged() {
+                                if (transportCombo.currentIndex !== QGroundControl.dataLossTester.transportType) {
+                                    transportCombo.currentIndex = QGroundControl.dataLossTester.transportType
+                                }
+                            }
+                        }
+
+                        onActivated: {
+                            QGroundControl.dataLossTester.transportType = currentIndex
+                        }
+                    }
+
+                    QGCLabel {
                         text: qsTr("Address:")
                     }
                     QGCTextField {
@@ -162,7 +194,7 @@ AnalyzePage {
                         Layout.columnSpan:  1
                         Layout.fillWidth:   true
                         text:               qsTr("Start Test")
-                        onClicked:          QGroundControl.dataLossTester.startSendingMessages()
+                        onClicked:          QGroundControl.dataLossTester.startTest()
                         enabled:            !QGroundControl.dataLossTester.connected
                     }
 
@@ -170,7 +202,7 @@ AnalyzePage {
                         Layout.columnSpan:  1
                         Layout.fillWidth:   true
                         text:               qsTr("Stop Test")
-                        onClicked:          QGroundControl.dataLossTester.stopSendingMessages()
+                        onClicked:          QGroundControl.dataLossTester.stopTest()
                         enabled:            QGroundControl.dataLossTester.connected
                     }
 
@@ -190,31 +222,160 @@ AnalyzePage {
                         font.bold:         true
                     }
 
-                    QGCLabel { text: qsTr("packets sent:") }
-                    QGCLabel {
-                        text: QGroundControl.dataLossTester.packetsSent
+                    ColumnLayout {
+                        id:                 speedTable
+                        Layout.columnSpan:  2
+                        Layout.fillWidth:   true
+                        spacing:            0
+
+                        readonly property real colDirection:   ScreenTools.defaultFontPixelWidth * 12
+                        readonly property real colPackets:     ScreenTools.defaultFontPixelWidth * 16
+                        readonly property real colPacketsRate: ScreenTools.defaultFontPixelWidth * 14
+                        readonly property real colBytes:       ScreenTools.defaultFontPixelWidth * 16
+                        readonly property real colBytesRate:   ScreenTools.defaultFontPixelWidth * 14
+                        readonly property real rowHeight:      ScreenTools.defaultFontPixelHeight * 1.5
+                        readonly property real cellPadding:    ScreenTools.defaultFontPixelWidth  * 0.5
+
+                        Rectangle {
+                            Layout.fillWidth:       true
+                            Layout.preferredHeight: speedTable.rowHeight
+                            color:                  qgcPal.buttonHighlight
+                            border.color:           qgcPal.text
+                            border.width:           1
+
+                            RowLayout {
+                                anchors.fill:        parent
+                                anchors.leftMargin:  speedTable.cellPadding
+                                anchors.rightMargin: speedTable.cellPadding
+                                spacing:             speedTable.cellPadding
+
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colDirection
+                                    text:                  qsTr("Direction")
+                                    font.bold:             true
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colPackets
+                                    text:                  qsTr("Packets")
+                                    font.bold:             true
+                                    horizontalAlignment:   Text.AlignRight
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colPacketsRate
+                                    text:                  qsTr("Packets/s")
+                                    font.bold:             true
+                                    horizontalAlignment:   Text.AlignRight
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colBytes
+                                    text:                  qsTr("Bytes")
+                                    font.bold:             true
+                                    horizontalAlignment:   Text.AlignRight
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colBytesRate
+                                    text:                  qsTr("Bytes/s")
+                                    font.bold:             true
+                                    horizontalAlignment:   Text.AlignRight
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth:       true
+                            Layout.preferredHeight: speedTable.rowHeight
+                            color:                  qgcPal.window
+                            border.color:           qgcPal.text
+                            border.width:           1
+
+                            RowLayout {
+                                anchors.fill:        parent
+                                anchors.leftMargin:  speedTable.cellPadding
+                                anchors.rightMargin: speedTable.cellPadding
+                                spacing:             speedTable.cellPadding
+
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colDirection
+                                    text:                  qsTr("Sent")
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colPackets
+                                    text:                  QGroundControl.dataLossTester.packetsSent
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colPacketsRate
+                                    text:                  QGroundControl.dataLossTester.packetsSentPerSec.toFixed(2)
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colBytes
+                                    text:                  QGroundControl.dataLossTester.bytesSent
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colBytesRate
+                                    text:                  QGroundControl.dataLossTester.bytesSentPerSec.toFixed(1)
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth:       true
+                            Layout.preferredHeight: speedTable.rowHeight
+                            color:                  qgcPal.windowShade
+                            border.color:           qgcPal.text
+                            border.width:           1
+
+                            RowLayout {
+                                anchors.fill:        parent
+                                anchors.leftMargin:  speedTable.cellPadding
+                                anchors.rightMargin: speedTable.cellPadding
+                                spacing:             speedTable.cellPadding
+
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colDirection
+                                    text:                  qsTr("Received")
+                                    color:                 statsLayout.pct(QGroundControl.dataLossTester.packetsReceived) >= 99.0
+                                                           ? qgcPal.colorGreen
+                                                           : qgcPal.text
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colPackets
+                                    text:                  QGroundControl.dataLossTester.packetsReceived
+                                    horizontalAlignment:   Text.AlignRight
+                                    color:                 statsLayout.pct(QGroundControl.dataLossTester.packetsReceived) >= 99.0
+                                                           ? qgcPal.colorGreen
+                                                           : qgcPal.text
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colPacketsRate
+                                    text:                  QGroundControl.dataLossTester.packetsReceivedPerSec.toFixed(2)
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colBytes
+                                    text:                  QGroundControl.dataLossTester.bytesReceived
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: speedTable.colBytesRate
+                                    text:                  QGroundControl.dataLossTester.bytesReceivedPerSec.toFixed(1)
+                                    horizontalAlignment:   Text.AlignRight
+                                }
+                            }
+                        }
                     }
 
-                    QGCLabel { text: qsTr("packets received:") }
                     QGCLabel {
-                        text: QGroundControl.dataLossTester.packetsReceived
-                              + "  (" + statsLayout.pct(QGroundControl.dataLossTester.packetsReceived) + " %)"
-                        color: statsLayout.pct(QGroundControl.dataLossTester.packetsReceived) >= 99.0
-                               ? qgcPal.colorGreen
-                               : qgcPal.text
+                        text: qsTr("wait timeouts:")
                     }
-
-                    QGCLabel { text: qsTr("bytes sent:") }
-                    QGCLabel {
-                        text: QGroundControl.dataLossTester.bytesSent
-                    }
-
-                    QGCLabel { text: qsTr("bytes received:") }
-                    QGCLabel {
-                        text: QGroundControl.dataLossTester.bytesReceived
-                    }
-
-                    QGCLabel { text: qsTr("wait timeouts:") }
                     QGCLabel {
                         text: QGroundControl.dataLossTester.waitTimeouts
                               + "  (" + statsLayout.pct(QGroundControl.dataLossTester.waitTimeouts) + " %)"
@@ -223,7 +384,9 @@ AnalyzePage {
                                : qgcPal.text
                     }
 
-                    QGCLabel { text: qsTr("lost by sequence:") }
+                    QGCLabel {
+                        text: qsTr("lost by sequence:")
+                    }
                     QGCLabel {
                         text: QGroundControl.dataLossTester.packetsLostBySequence
                               + "  (" + statsLayout.pct(QGroundControl.dataLossTester.packetsLostBySequence) + " %)"
@@ -232,41 +395,11 @@ AnalyzePage {
                                : qgcPal.text
                     }
 
-                    QGCLabel { text: qsTr("elapsed time:") }
+                    QGCLabel {
+                        text: qsTr("elapsed time:")
+                    }
                     QGCLabel {
                         text: QGroundControl.dataLossTester.elapsedSeconds.toFixed(2) + " s"
-                    }
-
-                    QGCLabel { text: qsTr("sent / sec:") }
-                    QGCLabel {
-                        property real sec: QGroundControl.dataLossTester.elapsedSeconds
-                        text: (sec > 0
-                               ? (QGroundControl.dataLossTester.packetsSent / sec).toFixed(2)
-                               : "0.00")
-                    }
-
-                    QGCLabel { text: qsTr("received / sec:") }
-                    QGCLabel {
-                        property real sec: QGroundControl.dataLossTester.elapsedSeconds
-                        text: (sec > 0
-                               ? (QGroundControl.dataLossTester.packetsReceived / sec).toFixed(2)
-                               : "0.00")
-                    }
-
-                    QGCLabel { text: qsTr("sent bytes / sec:") }
-                    QGCLabel {
-                        property real sec: QGroundControl.dataLossTester.elapsedSeconds
-                        text: (sec > 0
-                               ? (QGroundControl.dataLossTester.bytesSent / sec).toFixed(1)
-                               : "0.0")
-                    }
-
-                    QGCLabel { text: qsTr("recv bytes / sec:") }
-                    QGCLabel {
-                        property real sec: QGroundControl.dataLossTester.elapsedSeconds
-                        text: (sec > 0
-                               ? (QGroundControl.dataLossTester.bytesReceived / sec).toFixed(1)
-                               : "0.0")
                     }
 
                     Rectangle {
@@ -291,7 +424,7 @@ AnalyzePage {
                     Layout.fillWidth:       true
                     Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.75
                     spacing:                0
-                    Layout.preferredWidth:  800
+                    Layout.preferredWidth:  850
 
                     // Ширины колонок (в «пикселях шрифта» QGC — масштабируется вместе с UI)
                     readonly property real colEnabled:     ScreenTools.defaultFontPixelWidth *  3
@@ -301,6 +434,7 @@ AnalyzePage {
                     readonly property real colSeqLost:     ScreenTools.defaultFontPixelWidth * 10
                     readonly property real colTimeoutLost: ScreenTools.defaultFontPixelWidth * 12
                     readonly property real colAvgRtt:      ScreenTools.defaultFontPixelWidth * 12
+                    readonly property real colMin:         ScreenTools.defaultFontPixelWidth *  8
                     readonly property real colP50:         ScreenTools.defaultFontPixelWidth *  8
                     readonly property real colP95:         ScreenTools.defaultFontPixelWidth *  8
                     readonly property real colP99:         ScreenTools.defaultFontPixelWidth *  8
@@ -372,7 +506,7 @@ AnalyzePage {
                             }
                             QGCLabel {
                                 Layout.preferredWidth:  messageTable.colTimeoutLost
-                                text:                   qsTr("Timeout lost")
+                                text:                   qsTr("Timeouts")
                                 font.bold:              true
                                 horizontalAlignment:    Text.AlignRight
                                 color:                  qgcPal.buttonHighlightText
@@ -616,6 +750,26 @@ AnalyzePage {
                                 font.bold: true
                             }
                         }
+                    }
+                }
+
+                Rectangle {
+                    Layout.columnSpan:      2
+                    Layout.fillWidth:       true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
+                    Layout.bottomMargin:    ScreenTools.defaultFontPixelHeight * 0.5
+                    color:                  qgcPal.text
+                }
+
+                RowLayout {
+                    Layout.columnSpan:      2
+                    Layout.fillWidth:       true
+
+                    QGCButton {
+                        text:      qsTr("Reset Settings")
+                        onClicked: QGroundControl.dataLossTester.resetSettings
+                        enabled:   !QGroundControl.dataLossTester.connected
                     }
                 }
             }

@@ -8,7 +8,6 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QJsonValue>
-#include <QHostAddress>
 #include <QElapsedTimer>
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -22,158 +21,15 @@
 
 QGC_LOGGING_CATEGORY(DataLossTesterLog, "DataLossTesterLog")
 
-TestMessageInfo::TestMessageInfo(QString name, std::function<void(mavlink_message_t&)> packCallback):
-    _name(name), _packCallback(packCallback) {}
-
-QString TestMessageInfo::name() const {
-    return _name;
-}
-
-quint32 TestMessageInfo::sent() const {
-    return _sent;
-}
-
-quint32 TestMessageInfo::received() const {
-    return _received;
-}
-
-quint32 TestMessageInfo::seqLost() const {
-    return _seqLost;
-}
-
-quint32 TestMessageInfo::timeoutLost() const {
-    return _timeoutLost;
-}
-
-double TestMessageInfo::rttAvgMs() const {
-    return _rttCount ? (_rttSumMs / _rttCount) : 0.0;
-}
-
-double TestMessageInfo::rttP50Ms() const {
-    return _rttP50Ms;
-}
-
-double TestMessageInfo::rttP95Ms() const {
-    return _rttP95Ms;
-}
-
-double TestMessageInfo::rttP99Ms() const {
-    return _rttP99Ms;
-}
-
-double TestMessageInfo::rttMaxMs() const {
-    return _rttMaxMs;
-}
-
-bool TestMessageInfo::active() const {
-    return _active;
-}
-
-void TestMessageInfo::setActive(bool state){
-    _active = state;
-    emit activeChanged();
-}
-
-void TestMessageInfo::resetStatictics() {
-    _sent        = 0;
-    _received    = 0;
-    _seqLost     = 0;
-    _timeoutLost = 0;
-    _rttSumMs    = 0.0;
-    _rttCount    = 0;
-
-    _rttSamples.clear();
-    _rttPercentilesValid = false;
-    _rttP50Ms = _rttP95Ms = _rttP99Ms = _rttMaxMs = 0.0;
-
-    emit sentChanged();
-    emit receivedChanged();
-    emit seqLostChanged();
-    emit timeoutLostChanged();
-    emit rttAvgMsChanged();
-    emit rttPercentilesChanged();
-}
-
-void TestMessageInfo::incrementSent() {
-    _sent++;
-    emit sentChanged();
-}
-
-void TestMessageInfo::incrementReceived() {
-    _received++;
-    emit receivedChanged();
-}
-
-void TestMessageInfo::incrementSeqLost() {
-    _seqLost++;
-    emit seqLostChanged();
-}
-
-void TestMessageInfo::incrementTimeoutLost() {
-    _timeoutLost++;
-    emit timeoutLostChanged();
-}
-
-void TestMessageInfo::addRttSample(double ms) {
-    _rttSamples.append(ms);
-    _rttSumMs += ms;
-    _rttCount++;
-    _rttPercentilesValid = false;
-    emit rttAvgMsChanged();
-}
-
-void TestMessageInfo::packMessage(mavlink_message_t& msg) {
-    if(!_packCallback) {
-        return;
-    }
-    _packCallback(msg);
-}
-
-static double percentile(const QVector<double>& sorted, double p) {
-    if (sorted.isEmpty()) return 0.0;
-    if (p <= 0.0) return sorted.first();
-    if (p >= 1.0) return sorted.last();
-
-    const double idx  = p * (sorted.size() - 1);
-    const int    lo   = int(std::floor(idx));
-    const int    hi   = int(std::ceil(idx));
-    const double frac = idx - lo;
-
-    if (lo == hi) return sorted[lo];
-    return sorted[lo] * (1.0 - frac) + sorted[hi] * frac;
-}
-
-void TestMessageInfo::finalizeRttStatistics() {
-    if (_rttPercentilesValid) {
-        return;
-    }
-
-    if (_rttSamples.isEmpty()) {
-        _rttP50Ms = _rttP95Ms = _rttP99Ms = _rttMaxMs = 0.0;
-        _rttPercentilesValid = true;
-        emit rttPercentilesChanged();
-        return;
-    }
-
-    QVector<double> sorted = _rttSamples;
-    std::sort(sorted.begin(), sorted.end());
-
-    _rttP50Ms = percentile(sorted, 0.50);
-    _rttP95Ms = percentile(sorted, 0.95);
-    _rttP99Ms = percentile(sorted, 0.99);
-    _rttMaxMs = sorted.last();
-
-    _rttPercentilesValid = true;
-    emit rttPercentilesChanged();
-
-    qCDebug(DataLossTesterLog)
-        << "RTT stats for" << _name
-        << "samples=" << sorted.size()
-        << "p50=" << _rttP50Ms
-        << "p95=" << _rttP95Ms
-        << "p99=" << _rttP99Ms
-        << "max=" << _rttMaxMs;
-}
+const char* DataLossTester::_settingsGroup = "DataLossTester";
+const char* DataLossTester::_transportTypeKey = "transportType";
+const char* DataLossTester::_addressKey = "address";
+const char* DataLossTester::_portKey = "port";
+const char* DataLossTester::_packetsPerTestKey = "packetsPerTest";
+const char* DataLossTester::_sendIntervalKey = "sendInterval";
+const char* DataLossTester::_isLowLatencyModeKey = "isLowLatencyMode";
+const char* DataLossTester::_shouldWaitForResponseKey = "shouldWaitForResponse";
+const char* DataLossTester::_waitResponseIntervalKey = "waitResponseInterval";
 
 DataLossTester::DataLossTester(QGCApplication* app, QGCToolbox* toolbox) :
     QGCTool(app, toolbox) {}
@@ -184,6 +40,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
     QGCTool::setToolbox(toolbox);
     QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
     qmlRegisterUncreatableType<DataLossTester>("QGroundControl.dataLossTester", 1, 0, "DataLossTester", "Reference only");
+
+    _loadSettings();
 
     _sendMessagesTimer.setSingleShot(false);
     _waitResponseTimer.setSingleShot(true);
@@ -551,6 +409,10 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
     connect(&_statsUpdateTimer, &QTimer::timeout, this, &DataLossTester::_onStatsUpdateTimeout);
 }
 
+DataLossTester::TransportType DataLossTester::transportType() const {
+    return _transportType;
+}
+
 QString DataLossTester::address() const {
     return _address;
 }
@@ -631,49 +493,112 @@ double DataLossTester::elapsedSeconds() const {
     return _elapsedSeconds;
 }
 
+double DataLossTester::packetsSentPerSec() const {
+    if (_speedHistory.size() < 2) return 0.0;
+    const SpeedSample& a = _speedHistory.first();
+    const SpeedSample& b = _speedHistory.last();
+    const double dt = (b.timeMs - a.timeMs) / 1000.0;
+    if (dt <= 0.0) return 0.0;
+    return (b.packetsSent - a.packetsSent) / dt;
+}
+
+double DataLossTester::packetsReceivedPerSec() const {
+    if (_speedHistory.size() < 2) return 0.0;
+    const SpeedSample& a = _speedHistory.first();
+    const SpeedSample& b = _speedHistory.last();
+    const double dt = (b.timeMs - a.timeMs) / 1000.0;
+    if (dt <= 0.0) return 0.0;
+    return (b.packetsReceived - a.packetsReceived) / dt;
+}
+
+double DataLossTester::bytesSentPerSec() const {
+    if (_speedHistory.size() < 2) return 0.0;
+    const SpeedSample& a = _speedHistory.first();
+    const SpeedSample& b = _speedHistory.last();
+    const double dt = (b.timeMs - a.timeMs) / 1000.0;
+    if (dt <= 0.0) return 0.0;
+    return (b.bytesSent - a.bytesSent) / dt;
+}
+
+double DataLossTester::bytesReceivedPerSec() const {
+    if (_speedHistory.size() < 2) return 0.0;
+    const SpeedSample& a = _speedHistory.first();
+    const SpeedSample& b = _speedHistory.last();
+    const double dt = (b.timeMs - a.timeMs) / 1000.0;
+    if (dt <= 0.0) return 0.0;
+    return (b.bytesReceived - a.bytesReceived) / dt;
+}
+
+void DataLossTester::setTransportType(TransportType type) {
+    if (_transportType == type) return;
+    _transportType = type;
+    emit transportTypeChanged();
+    _saveSettings();
+}
+
 void DataLossTester::setAddress(QString address) {
     if (_address == address) return;
     _address = address;
     emit addressChanged();
+    _saveSettings();
 }
 
 void DataLossTester::setPort(quint16 port) {
     if (_port == port) return;
     _port = port;
     emit portChanged();
+    _saveSettings();
 }
 
 void DataLossTester::setPacketsPerTest(quint32 count) {
     if (_packetsPerTest == count) return;
     _packetsPerTest = count;
     emit packetsPerTestChanged();
+    _saveSettings();
 }
 
 void DataLossTester::setSendInterval(quint32 ms) {
     if (_sendInterval == ms) return;
     _sendInterval = ms;
     emit sendIntervalChanged();
+    _saveSettings();
 }
 
 void DataLossTester::setWaitInterval(quint32 ms) {
     if (_waitResponseInterval == ms) return;
     _waitResponseInterval = ms;
     emit waitIntervalChanged();
+    _saveSettings();
 }
 
 void DataLossTester::setShouldWait(bool state) {
     if (_shouldWaitForResponse == state) return;
     _shouldWaitForResponse = state;
     emit shouldWaitChanged();
+    _saveSettings();
 }
 
 void DataLossTester::setIsLowLatencyMode(bool state) {
     if (_isLowLatencyMode == state) return;
     _isLowLatencyMode = state;
     emit isLowLatencyModeChanged();
+    _saveSettings();
 }
 
-void DataLossTester::startSendingMessages() {
+void DataLossTester::resetSettings() {
+    _address               = _defaultAddress;
+    _port                  = _defaultPort;
+    _packetsPerTest        = _defaultPacketsPerTest;
+    _sendInterval          = _defaultSendInterval;
+    _isLowLatencyMode      = _defaultIsLowLatencyMode;
+    _shouldWaitForResponse = _defaultShouldWaitForResonse;
+    _waitResponseInterval  = _defaultWaitResponseInterval;
+    _saveSettings();
+
+    qCWarning(DataLossTesterLog) << "settings reset";
+}
+
+void DataLossTester::startTest() {
     if (_connected) {
         qCWarning(DataLossTesterLog) << "Is already sending messages";
         return;
@@ -682,19 +607,19 @@ void DataLossTester::startSendingMessages() {
     _connectToServer();
     if (!_connected) return;
 
-    _packetsSent            = 0;
-    _packetsReceived        = 0;
-    _bytesSent              = 0;
-    _bytesReceived          = 0;
-    _testPacketsSent        = 0;
-    _packetsLost            = 0;
-    _waitTimeouts           = 0;
-    _packetsLostBySequence  = 0;
-    _isWaitingForResponse   = false;
-    _expectedResponseSeq    = 0;
-    _testPacketsReceived    = 0;
-    _endReconciled          = false;
-    _msgTypeIndex           = 0;
+    _packetsSent           = 0;
+    _packetsReceived       = 0;
+    _bytesSent             = 0;
+    _bytesReceived         = 0;
+    _testPacketsSent       = 0;
+    _packetsLost           = 0;
+    _waitTimeouts          = 0;
+    _packetsLostBySequence = 0;
+    _isWaitingForResponse  = false;
+    _expectedResponseSeq   = 0;
+    _testPacketsReceived   = 0;
+    _endReconciled         = false;
+    _msgTypeIndex          = 0;
 
     _sentPackets.clear();
     _nextExpectedIdx        = 0;
@@ -708,6 +633,8 @@ void DataLossTester::startSendingMessages() {
 
     mavlink_get_channel_status(MAVLINK_COMM_0)->current_tx_seq = 0;
 
+    _speedHistory.clear();
+
     emit packetsSentChanged();
     emit packetsReceivedChanged();
     emit bytesSentChanged();
@@ -716,6 +643,7 @@ void DataLossTester::startSendingMessages() {
     emit waitTimeoutsChanged();
     emit packetsLostBySequenceChanged();
     emit elapsedSecondsChanged();
+    emit speedStatsChanged();
 
     _sendMessagesTimer.setInterval(_sendInterval);
     _waitResponseTimer.setInterval(_waitResponseInterval);
@@ -728,7 +656,7 @@ void DataLossTester::startSendingMessages() {
     _statsUpdateTimer.start();
 }
 
-void DataLossTester::stopSendingMessages() {
+void DataLossTester::stopTest() {
     _stopSendingMessages();
     _disconnectFromServer();
 }
@@ -742,25 +670,34 @@ void DataLossTester::setAllMessagesEnabled(bool enabled) {
 }
 
 void DataLossTester::_connectToServer() {
-    if (_connected) return;
+    if (_connected) {
+        return;
+    }
 
     if (_address.isEmpty()) {
         qCWarning(DataLossTesterLog) << "Empty address:" << _address;
         return;
     }
 
-    if (!_socket) {
-        _socket = new QTcpSocket(this);
-        connect(_socket, &QTcpSocket::readyRead,    this, &DataLossTester::_onReadyRead);
-        connect(_socket, &QTcpSocket::disconnected, this, &DataLossTester::_onSocketDisconnected);
-        connect(_socket, &QTcpSocket::errorOccurred,this, &DataLossTester::_onSocketError);
+    if (_transport) {
+        _transport->disconnect(this);
+        _transport->deleteLater();
+        _transport = nullptr;
     }
 
-    _socket->setSocketOption(QAbstractSocket::LowDelayOption, _isLowLatencyMode);
+    _transport = _createTransport(_transportType);
+    connect(_transport, &DataLossTransport::readyRead,    this, &DataLossTester::_onReadyRead);
+    connect(_transport, &DataLossTransport::disconnected, this, &DataLossTester::_onSocketDisconnected);
+    connect(_transport, &DataLossTransport::errorOccurred,this, &DataLossTester::_onTransportError);
 
-    _socket->connectToHost(_address, _port);
-    if (!_socket->waitForConnected(5000)) {
-        qCWarning(DataLossTesterLog) << "Failed to connect to" << _address << _port << ":" << _socket->errorString();
+    _transport->setLowLatency(_isLowLatencyMode);
+
+    if (!_transport->open(_address, _port)) {
+        qCWarning(DataLossTesterLog)
+            << "Failed to open" << _transport->transportName()
+            << "to" << _address << _port << ":" << _transport->errorString();
+        _transport->deleteLater();
+        _transport = nullptr;
         return;
     }
 
@@ -770,13 +707,15 @@ void DataLossTester::_connectToServer() {
     _connected = true;
     emit connectedChanged();
 
-    qCDebug(DataLossTesterLog) << "Connected (bidirectional) to"
+    qCDebug(DataLossTesterLog) << "Connected (" << _transport->transportName() << ") to"
                                << _address << _port
-                               << "local port =" << _socket->localPort();
+                               << "local port =" << _transport->localPort();
 }
 
 void DataLossTester::_disconnectFromServer() {
-    if (!_socket) return;
+    if (!_transport) {
+        return;
+    }
 
     _stopSendingMessages();
 
@@ -785,11 +724,8 @@ void DataLossTester::_disconnectFromServer() {
         _endReconciled = true;
     }
 
-    _socket->flush();
-    _socket->disconnectFromHost();
-    if (_socket->state() != QAbstractSocket::UnconnectedState) {
-        _socket->waitForDisconnected(2000);
-    }
+    _transport->flush();
+    _transport->close();
 }
 
 void DataLossTester::_onSocketDisconnected() {
@@ -802,9 +738,8 @@ void DataLossTester::_onSocketDisconnected() {
     _disconnectTimer.stop();
 }
 
-void DataLossTester::_onSocketError(QAbstractSocket::SocketError error) {
-    Q_UNUSED(error)
-    qCWarning(DataLossTesterLog) << "Socket error:" << _socket->errorString();
+void DataLossTester::_onTransportError(const QString& errorString) {
+    qCWarning(DataLossTesterLog) << "Transport error:" << errorString;
 }
 
 void DataLossTester::_onSendMessageTimeout() {
@@ -852,7 +787,8 @@ void DataLossTester::_sendNextMessage() {
     uint8_t buf[MAVLINK_MAX_PACKET_LEN];
     const uint16_t len = mavlink_msg_to_send_buffer(buf, &msg);
 
-    const qint64 written = _socket->write(reinterpret_cast<const char*>(buf), len);
+    const QByteArray packet(reinterpret_cast<const char*>(buf), len);
+    const qint64 written = _transport->write(packet);
     if (written != len) {
         qCWarning(DataLossTesterLog) << "Write size error: written=" << written << "expected=" << len;
     }
@@ -914,9 +850,11 @@ void DataLossTester::_onWaitResponseTimeout() {
 }
 
 void DataLossTester::_onReadyRead() {
-    if (!_socket) return;
+    if (!_transport) {
+        return;
+    }
 
-    const QByteArray chunk = _socket->readAll();
+    const QByteArray chunk = _transport->readAll();
     _rxBuffer.append(chunk);
 
     if (!chunk.isEmpty()) {
@@ -1008,6 +946,15 @@ void DataLossTester::_onStatsUpdateTimeout() {
 
     _elapsedSeconds = _testElapsedTimer.elapsed() / 1000.0;
     emit elapsedSecondsChanged();
+
+    const qint64 nowMs = _testElapsedTimer.elapsed();
+    _speedHistory.append({ nowMs, _packetsSent, _packetsReceived, _bytesSent, _bytesReceived });
+
+    while (_speedHistory.size() > 1 && (nowMs - _speedHistory.first().timeMs) > _speedWindowMs) {
+        _speedHistory.removeFirst();
+    }
+
+    emit speedStatsChanged();
 }
 
 void DataLossTester::_reconcileSequenceAtEnd() {
@@ -1046,4 +993,74 @@ TestMessageInfo* DataLossTester::_nextEnabledMessage() {
     }
 
     return nullptr;
+}
+
+DataLossTransport* DataLossTester::_createTransport(TransportType type) {
+    switch (type) {
+    case UdpTransport: return new UdpDataLossTransport(this);
+    case TcpTransport:
+    default:           return new TcpDataLossTransport(this);
+    }
+}
+
+void DataLossTester::_saveSettings() {
+    QSettings settings;
+    settings.beginGroup(_settingsGroup);
+
+    settings.setValue(QString(_transportTypeKey), _transportType == UdpTransport ? "udp" : "tcp");
+    settings.setValue(QString(_addressKey), _address);
+    settings.setValue(QString(_portKey), _port);
+    settings.setValue(QString(_packetsPerTestKey), _packetsPerTest);
+    settings.setValue(QString(_sendIntervalKey), _sendInterval);
+    settings.setValue(QString(_isLowLatencyModeKey), _isLowLatencyMode);
+    settings.setValue(QString(_shouldWaitForResponseKey), _shouldWaitForResponse);
+    settings.setValue(QString(_waitResponseIntervalKey), _waitResponseInterval);
+
+    qCDebug(DataLossTesterLog) << "settings saved";
+}
+
+void DataLossTester::_loadSettings() {
+    QSettings settings;
+    settings.beginGroup(_settingsGroup);
+
+    QString transportTypeStr = settings.value(_transportTypeKey, "tcp").toString();
+    _transportType = transportTypeStr == "udp" ? UdpTransport : TcpTransport;
+    emit transportTypeChanged();
+
+    _address = settings.value(_addressKey, _defaultAddress).toString();;
+    emit addressChanged();
+
+    bool ok = false;
+
+    quint16 newPort = static_cast<quint16>(settings.value(_portKey, _defaultPort).toUInt(&ok));
+    if (ok) {
+        _port = newPort;
+        emit portChanged();
+    }
+
+    quint32 packetsPerTest = settings.value(_packetsPerTestKey, _defaultPacketsPerTest).toUInt(&ok);
+    if (ok) {
+        _packetsPerTest = packetsPerTest;
+        emit packetsPerTestChanged();
+    }
+
+    quint32 sendInterval = settings.value(_sendIntervalKey, _defaultSendInterval).toUInt(&ok);
+    if (ok) {
+        _sendInterval = sendInterval;
+        emit sendIntervalChanged();
+    }
+
+    _isLowLatencyMode = settings.value(_isLowLatencyModeKey, _defaultIsLowLatencyMode).toBool();
+    emit isLowLatencyModeChanged();
+
+    _shouldWaitForResponse = settings.value(_shouldWaitForResponseKey, _defaultShouldWaitForResonse).toBool();
+    emit shouldWaitChanged();
+
+    quint32 waitResponseInterval = settings.value(_waitResponseIntervalKey, _defaultWaitResponseInterval).toUInt(&ok);
+    if (ok) {
+        _waitResponseInterval = waitResponseInterval;
+        emit waitIntervalChanged();
+    }
+
+    qCDebug(DataLossTesterLog) << "settings loaded";
 }
