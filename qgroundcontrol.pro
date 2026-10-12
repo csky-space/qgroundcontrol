@@ -677,7 +677,9 @@ HEADERS += \
     src/AntennaController/AntennaController.h \
     src/DataLossTester/DataLossTester.h \
     src/DataLossTester/DataLossTransport.h \
+    src/DataLossTester/MessageStats.h \
     src/DataLossTester/TestMessageInfo.h \
+    src/DataLossTester/TestRecord.h \
     src/DropController/DropController.h \
     src/SignalQualityMonitor/SignalQualityMonitor.h \
     src/comm/TCPServerLink.h \
@@ -950,7 +952,9 @@ SOURCES += \
     src/AntennaController/AntennaController.cc \
     src/DataLossTester/DataLossTester.cc \
     src/DataLossTester/DataLossTransport.cc \
+    src/DataLossTester/MessageStats.cc \
     src/DataLossTester/TestMessageInfo.cc \
+    src/DataLossTester/TestRecord.cc \
     src/DropController/DropController.cc \
     src/comm/TCPServerLink.cc \
     src/SignalQualityMonitor/SignalQualityMonitor.cc \

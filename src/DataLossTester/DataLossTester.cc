@@ -32,7 +32,9 @@ const char* DataLossTester::_shouldWaitForResponseKey = "shouldWaitForResponse";
 const char* DataLossTester::_waitResponseIntervalKey = "waitResponseInterval";
 
 DataLossTester::DataLossTester(QGCApplication* app, QGCToolbox* toolbox) :
-    QGCTool(app, toolbox) {}
+    QGCTool(app, toolbox) {
+    _activeTest = new TestRecord(this);
+}
 
 DataLossTester::~DataLossTester() {}
 
@@ -54,8 +56,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
     connect(&_waitResponseTimer, &QTimer::timeout, this, &DataLossTester::_onWaitResponseTimeout);
     connect(&_disconnectTimer,   &QTimer::timeout, this, &DataLossTester::_disconnectFromServer);
 
-    auto addMessage = [&](const QString& name, std::function<void(mavlink_message_t&)> pack) {
-        auto* info = new TestMessageInfo(name, pack);
+    auto addMessage = [&](const QString& name, quint32 msgid, std::function<void(mavlink_message_t&)> pack) {
+        auto* info = new TestMessageInfo(name, msgid, pack);
         info->setParent(this);
         QQmlEngine::setObjectOwnership(info, QQmlEngine::CppOwnership);
 
@@ -68,7 +70,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
     static constexpr uint8_t systemId    = 1;
     static constexpr uint8_t componentId = 1;
 
-    addMessage("HEARTBEAT", [](mavlink_message_t& msg) {
+    addMessage("HEARTBEAT", MAVLINK_MSG_ID_HEARTBEAT, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_heartbeat_pack(systemId, componentId, &msg,
                 MAV_TYPE_GENERIC,
@@ -90,7 +92,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MAV_CMD_REQUEST_MESSAGE", [](mavlink_message_t& msg) {
+    addMessage("MAV_CMD_REQUEST_MESSAGE", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
@@ -106,7 +108,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MAV_CMD_SET_MESSAGE_INTERVAL ", [](mavlink_message_t& msg) {
+    addMessage("MAV_CMD_SET_MESSAGE_INTERVAL ", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
@@ -122,7 +124,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("BATTERY_STATUS", [](mavlink_message_t& msg) {
+    addMessage("BATTERY_STATUS", MAVLINK_MSG_ID_BATTERY_STATUS, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             uint16_t voltages[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
             uint16_t voltages_ext[4] = {0, 0, 0, 0};
@@ -148,7 +150,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("SYSTEM_TIME", [](mavlink_message_t& msg) {
+    addMessage("SYSTEM_TIME", MAVLINK_MSG_ID_SYSTEM_TIME, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_system_time_pack(systemId, componentId, &msg, 1234567890123456ULL, 987654321u);
         } else {
@@ -156,7 +158,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("STATUSTEXT", [](mavlink_message_t& msg) {
+    addMessage("STATUSTEXT", MAVLINK_MSG_ID_STATUSTEXT, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             const char text[] = "";
             mavlink_msg_statustext_pack(systemId, componentId, &msg, MAV_SEVERITY_INFO, text, 0, 0);
@@ -166,7 +168,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("ATTITUDE", [](mavlink_message_t& msg) {
+    addMessage("ATTITUDE", MAVLINK_MSG_ID_ATTITUDE, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_attitude_pack(
                 systemId, componentId, &msg, 0, 0, 0, 0, 0, 0, 0);
@@ -179,7 +181,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("VFR_HUD", [](mavlink_message_t& msg) {
+    addMessage("VFR_HUD", MAVLINK_MSG_ID_VFR_HUD, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_vfr_hud_pack(systemId, componentId, &msg, 0, 0, 0, 0, 0, 0);
         } else {
@@ -187,7 +189,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("PARAM_VALUE", [](mavlink_message_t& msg) {
+    addMessage("PARAM_VALUE", MAVLINK_MSG_ID_PARAM_VALUE, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             char paramId[16] = "";
             mavlink_msg_param_value_pack(systemId, componentId, &msg, paramId, 0, 0, 0, 0);
@@ -197,7 +199,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("REQUEST_DATA_STREAM", [](mavlink_message_t& msg) {
+    addMessage("REQUEST_DATA_STREAM", MAVLINK_MSG_ID_REQUEST_DATA_STREAM, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_request_data_stream_pack(
                 systemId, componentId, &msg,
@@ -211,7 +213,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("FILE_TRANSFER_PROTOCOL", [](mavlink_message_t& msg) {
+    addMessage("FILE_TRANSFER_PROTOCOL", MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL, [](mavlink_message_t& msg) {
         uint8_t payload[251];
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             for (int i = 0; i < 251; ++i) payload[i] = 0;
@@ -230,7 +232,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MAV_CMD_REQUEST_CAMERA_INFORMATION", [](mavlink_message_t& msg) {
+    addMessage("MAV_CMD_REQUEST_CAMERA_INFORMATION", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
@@ -246,7 +248,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MAV_CMD_REQUEST_CAMERA_SETTINGS", [](mavlink_message_t& msg) {
+    addMessage("MAV_CMD_REQUEST_CAMERA_SETTINGS", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
@@ -262,7 +264,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MISSION_REQUEST_LIST", [](mavlink_message_t& msg) {
+    addMessage("MISSION_REQUEST_LIST", MAVLINK_MSG_ID_MISSION_REQUEST_LIST, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_mission_request_list_pack(
                 systemId, componentId, &msg,
@@ -276,7 +278,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MISSION_REQUEST_INT", [](mavlink_message_t& msg) {
+    addMessage("MISSION_REQUEST_INT", MAVLINK_MSG_ID_MISSION_REQUEST_INT, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_mission_request_int_pack(
                 systemId, componentId, &msg,
@@ -290,7 +292,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MISSION_ACK", [](mavlink_message_t& msg) {
+    addMessage("MISSION_ACK", MAVLINK_MSG_ID_MISSION_ACK, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_mission_ack_pack(
                 systemId, componentId, &msg,
@@ -304,7 +306,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("PARAM_REQUEST_LIST", [](mavlink_message_t& msg) {
+    addMessage("PARAM_REQUEST_LIST", MAVLINK_MSG_ID_PARAM_REQUEST_LIST, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             mavlink_msg_param_request_list_pack(
                 systemId, componentId, &msg,
@@ -318,7 +320,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("PARAM_REQUEST_READ", [](mavlink_message_t& msg) {
+    addMessage("PARAM_REQUEST_READ", MAVLINK_MSG_ID_PARAM_REQUEST_READ, [](mavlink_message_t& msg) {
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
             char paramId[16] = "";
             mavlink_msg_param_request_read_pack(
@@ -334,7 +336,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("RC_CHANNELS_OVERRIDE ", [](mavlink_message_t& msg) {
+    addMessage("RC_CHANNELS_OVERRIDE ", MAVLINK_MSG_ID_RC_CHANNELS_OVERRIDE, [](mavlink_message_t& msg) {
         static QRandomGenerator rng(QRandomGenerator::global()->generate());
 
         mavlink_rc_channels_override_t rc{};
@@ -388,7 +390,7 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         mavlink_msg_rc_channels_override_encode(systemId, componentId, &msg, &rc);
     });
 
-    addMessage("ENCAPSULATED_DATA", [](mavlink_message_t& msg) {
+    addMessage("ENCAPSULATED_DATA", MAVLINK_MSG_ID_ENCAPSULATED_DATA, [](mavlink_message_t& msg) {
         constexpr uint32_t dataSize = 240;
         uint8_t data[dataSize];
         if (QRandomGenerator::global()->generateDouble() < 0.5) {
@@ -399,7 +401,9 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
             for (int i = 0; i < dataSize; i++) {
                 data[i] = static_cast<uint8_t>((i * 7 + 1) & 0xFF);
             }
-            if (data[dataSize - 1] == 0) data[dataSize - 1] = 0xA5;
+            if (data[dataSize - 1] == 0) {
+                data[dataSize - 1] = 0xA5;
+            }
         }
         mavlink_msg_encapsulated_data_pack(systemId, componentId, &msg, 0, data);
     });
@@ -441,34 +445,6 @@ bool DataLossTester::isLowLatencyMode() const {
     return _isLowLatencyMode;
 }
 
-qint32 DataLossTester::packetsSent() const {
-    return _packetsSent;
-}
-
-qint32 DataLossTester::packetsReceived() const {
-    return _packetsReceived;
-}
-
-qint64 DataLossTester::bytesSent() const {
-    return _bytesSent;
-}
-
-qint64 DataLossTester::bytesReceived() const {
-    return _bytesReceived;
-}
-
-qint32 DataLossTester::packetsLost() const {
-    return _packetsLost;
-}
-
-qint32 DataLossTester::waitTimeouts() const {
-    return _waitTimeouts;
-}
-
-qint32 DataLossTester::packetsLostBySequence() const {
-    return _packetsLostBySequence;
-}
-
 bool DataLossTester::connected() const {
     return _connected;
 }
@@ -489,97 +465,86 @@ QVariantList DataLossTester::messagesModel() const {
     return _messagesModel;
 }
 
-double DataLossTester::elapsedSeconds() const {
-    return _elapsedSeconds;
+TestRecord* DataLossTester::activeTest() const {
+    return _activeTest;
 }
 
-double DataLossTester::packetsSentPerSec() const {
-    if (_speedHistory.size() < 2) return 0.0;
-    const SpeedSample& a = _speedHistory.first();
-    const SpeedSample& b = _speedHistory.last();
-    const double dt = (b.timeMs - a.timeMs) / 1000.0;
-    if (dt <= 0.0) return 0.0;
-    return (b.packetsSent - a.packetsSent) / dt;
-}
-
-double DataLossTester::packetsReceivedPerSec() const {
-    if (_speedHistory.size() < 2) return 0.0;
-    const SpeedSample& a = _speedHistory.first();
-    const SpeedSample& b = _speedHistory.last();
-    const double dt = (b.timeMs - a.timeMs) / 1000.0;
-    if (dt <= 0.0) return 0.0;
-    return (b.packetsReceived - a.packetsReceived) / dt;
-}
-
-double DataLossTester::bytesSentPerSec() const {
-    if (_speedHistory.size() < 2) return 0.0;
-    const SpeedSample& a = _speedHistory.first();
-    const SpeedSample& b = _speedHistory.last();
-    const double dt = (b.timeMs - a.timeMs) / 1000.0;
-    if (dt <= 0.0) return 0.0;
-    return (b.bytesSent - a.bytesSent) / dt;
-}
-
-double DataLossTester::bytesReceivedPerSec() const {
-    if (_speedHistory.size() < 2) return 0.0;
-    const SpeedSample& a = _speedHistory.first();
-    const SpeedSample& b = _speedHistory.last();
-    const double dt = (b.timeMs - a.timeMs) / 1000.0;
-    if (dt <= 0.0) return 0.0;
-    return (b.bytesReceived - a.bytesReceived) / dt;
+QVariantList DataLossTester::testHistory() const {
+    QVariantList list;
+    list.reserve(_testHistory.size());
+    for (auto* r : _testHistory) {
+        list.append(QVariant::fromValue(r));
+    }
+    return list;
 }
 
 void DataLossTester::setTransportType(TransportType type) {
-    if (_transportType == type) return;
+    if (_transportType == type) {
+        return;
+    }
     _transportType = type;
     emit transportTypeChanged();
     _saveSettings();
 }
 
 void DataLossTester::setAddress(QString address) {
-    if (_address == address) return;
+    if (_address == address) {
+        return;
+    }
     _address = address;
     emit addressChanged();
     _saveSettings();
 }
 
 void DataLossTester::setPort(quint16 port) {
-    if (_port == port) return;
+    if (_port == port) {
+        return;
+    }
     _port = port;
     emit portChanged();
     _saveSettings();
 }
 
 void DataLossTester::setPacketsPerTest(quint32 count) {
-    if (_packetsPerTest == count) return;
+    if (_packetsPerTest == count) {
+        return;
+    }
     _packetsPerTest = count;
     emit packetsPerTestChanged();
     _saveSettings();
 }
 
 void DataLossTester::setSendInterval(quint32 ms) {
-    if (_sendInterval == ms) return;
+    if (_sendInterval == ms) {
+        return;
+    }
     _sendInterval = ms;
     emit sendIntervalChanged();
     _saveSettings();
 }
 
 void DataLossTester::setWaitInterval(quint32 ms) {
-    if (_waitResponseInterval == ms) return;
+    if (_waitResponseInterval == ms) {
+        return;
+    }
     _waitResponseInterval = ms;
     emit waitIntervalChanged();
     _saveSettings();
 }
 
 void DataLossTester::setShouldWait(bool state) {
-    if (_shouldWaitForResponse == state) return;
+    if (_shouldWaitForResponse == state) {
+        return;
+    }
     _shouldWaitForResponse = state;
     emit shouldWaitChanged();
     _saveSettings();
 }
 
 void DataLossTester::setIsLowLatencyMode(bool state) {
-    if (_isLowLatencyMode == state) return;
+    if (_isLowLatencyMode == state) {
+        return;
+    }
     _isLowLatencyMode = state;
     emit isLowLatencyModeChanged();
     _saveSettings();
@@ -605,45 +570,29 @@ void DataLossTester::startTest() {
     }
 
     _connectToServer();
-    if (!_connected) return;
+    if (!_connected) {
+        return;
+    }
 
-    _packetsSent           = 0;
-    _packetsReceived       = 0;
-    _bytesSent             = 0;
-    _bytesReceived         = 0;
-    _testPacketsSent       = 0;
-    _packetsLost           = 0;
-    _waitTimeouts          = 0;
-    _packetsLostBySequence = 0;
-    _isWaitingForResponse  = false;
-    _expectedResponseSeq   = 0;
-    _testPacketsReceived   = 0;
-    _endReconciled         = false;
-    _msgTypeIndex          = 0;
+    _testPacketsSent      = 0;
+    _isWaitingForResponse = false;
+    _expectedResponseSeq  = 0;
+    _expectedMsgId        = 0;
+    _endReconciled        = false;
+    _msgTypeIndex         = 0;
 
     _sentPackets.clear();
-    _nextExpectedIdx        = 0;
+    _nextExpectedIdx = 0;
 
-    _elapsedSeconds = 0.0;
+    _beginNewTestRecord();
 
     for (TestMessageInfo* info : _messages) {
-        info->resetStatictics();
+        if (info && info->active()) {
+            _activeTest->getOrCreate(info->msgid(), info->name());
+        }
     }
-    _expectedInfo = nullptr;
 
     mavlink_get_channel_status(MAVLINK_COMM_0)->current_tx_seq = 0;
-
-    _speedHistory.clear();
-
-    emit packetsSentChanged();
-    emit packetsReceivedChanged();
-    emit bytesSentChanged();
-    emit bytesReceivedChanged();
-    emit packetsLostChanged();
-    emit waitTimeoutsChanged();
-    emit packetsLostBySequenceChanged();
-    emit elapsedSecondsChanged();
-    emit speedStatsChanged();
 
     _sendMessagesTimer.setInterval(_sendInterval);
     _waitResponseTimer.setInterval(_waitResponseInterval);
@@ -654,6 +603,13 @@ void DataLossTester::startTest() {
 
     _testElapsedTimer.start();
     _statsUpdateTimer.start();
+}
+void DataLossTester::_beginNewTestRecord() {
+    _activeTest = new TestRecord(this);
+    _testHistory.append(_activeTest);
+
+    emit activeTestChanged();
+    emit testHistoryChanged();
 }
 
 void DataLossTester::stopTest() {
@@ -667,6 +623,14 @@ void DataLossTester::setAllMessagesEnabled(bool enabled) {
             info->setActive(enabled);
         }
     }
+}
+
+QString DataLossTester::getMessageName(quint32 msgid) {
+    const mavlink_message_info_t* info = mavlink_get_message_info_by_id(msgid);
+    if (info && info->name) {
+        return QString::fromLatin1(info->name);
+    }
+    return QStringLiteral("UNKNOWN(%1)").arg(msgid);
 }
 
 void DataLossTester::_connectToServer() {
@@ -752,18 +716,16 @@ void DataLossTester::_onSendMessageTimeout() {
 
 void DataLossTester::_sendNextMessage() {
     if (!_connected) {
-        qCDebug(DataLossTesterLog) << "Failed to send next message — no connection.";
+        _stopSendingMessages();
         return;
     }
     if (_messages.isEmpty()) {
-        qCDebug(DataLossTesterLog) << "No messages registered.";
         _stopSendingMessages();
         return;
     }
 
     TestMessageInfo* info = _nextEnabledMessage();
     if (!info) {
-        qCDebug(DataLossTesterLog) << "No enabled messages to send. Stopping test.";
         _stopSendingMessages();
         return;
     }
@@ -771,34 +733,34 @@ void DataLossTester::_sendNextMessage() {
     mavlink_message_t msg{};
     info->packMessage(msg);
 
-    const quint8 sentSeq = msg.seq;
+    const quint8  sentSeq = msg.seq;
+    const quint32 msgid   = msg.msgid;
 
-    _sentPackets.append({ sentSeq, info, QDateTime::currentMSecsSinceEpoch() });
-    info->incrementSent();
+    MessageStats* stats = _activeTest->getOrCreate(msgid, getMessageName(msgid));
+    stats->incrementSent();
+
+    _sentPackets.append({ sentSeq, msgid, QDateTime::currentMSecsSinceEpoch() });
 
     if (_shouldWaitForResponse) {
         _sendMessagesTimer.stop();
         _expectedResponseSeq  = sentSeq;
-        _expectedInfo         = info;
+        _expectedMsgId        = msgid;
         _isWaitingForResponse = true;
         _waitResponseTimer.start();
     }
 
     uint8_t buf[MAVLINK_MAX_PACKET_LEN];
     const uint16_t len = mavlink_msg_to_send_buffer(buf, &msg);
-
     const QByteArray packet(reinterpret_cast<const char*>(buf), len);
+
     const qint64 written = _transport->write(packet);
     if (written != len) {
         qCWarning(DataLossTesterLog) << "Write size error: written=" << written << "expected=" << len;
     }
 
-    _packetsSent++;
+    _activeTest->incrementPacketsSent();
+    _activeTest->addBytesSent(len);
     _testPacketsSent++;
-    emit packetsSentChanged();
-
-    _bytesSent += len;
-    emit bytesSentChanged();
 
     if (_testPacketsSent >= _packetsPerTest && !_shouldWaitForResponse) {
         _sendMessagesTimer.stop();
@@ -810,56 +772,45 @@ void DataLossTester::_stopSendingMessages() {
     _sendMessagesTimer.stop();
     _waitResponseTimer.stop();
     _isWaitingForResponse = false;
-
     _statsUpdateTimer.stop();
 
     if (_testElapsedTimer.isValid()) {
-        _elapsedSeconds = _testElapsedTimer.elapsed() / 1000.0;
-        emit elapsedSecondsChanged();
+        _activeTest->setElapsedSeconds(_testElapsedTimer.elapsed() / 1000.0);
     }
-
-    for (TestMessageInfo* info : _messages) {
-        if (info) {
-            info->finalizeRttStatistics();
-        }
-    }
+    _activeTest->finalizeAll();
 }
 
 void DataLossTester::_onWaitResponseTimeout() {
-    if (!_isWaitingForResponse) return;
+    if (!_isWaitingForResponse) {
+        return;
+    }
 
-    qCDebug(DataLossTesterLog) << "Wait response timeout for seq" << _expectedResponseSeq;
-
-    _waitTimeouts++;
-    emit waitTimeoutsChanged();
-    _packetsLost++;
-    emit packetsLostChanged();
-
-    if (_expectedInfo) {
-        _expectedInfo->incrementTimeoutLost();
+    _activeTest->incrementWaitTimeouts();
+    _activeTest->incrementPacketsLost();
+    if (_expectedMsgId != 0) {
+        if (MessageStats* s = _activeTest->find(_expectedMsgId)) {
+            s->incrementTimeouts();
+        }
     }
 
     _isWaitingForResponse = false;
-    _expectedInfo         = nullptr;
+    _expectedMsgId = 0;
 
     if (_testPacketsSent >= _packetsPerTest) {
         _disconnectTimer.start();
-    } else {
+    }
+    else {
         _sendMessagesTimer.start();
     }
 }
 
 void DataLossTester::_onReadyRead() {
-    if (!_transport) {
-        return;
-    }
+    if (!_transport) return;
 
     const QByteArray chunk = _transport->readAll();
     _rxBuffer.append(chunk);
-
     if (!chunk.isEmpty()) {
-        _bytesReceived += chunk.size();
-        emit bytesReceivedChanged();
+        _activeTest->addBytesReceived(chunk.size());
     }
 
     mavlink_message_t msg;
@@ -869,11 +820,9 @@ void DataLossTester::_onReadyRead() {
 
     for (int i = 0; i < _rxBuffer.size(); ++i) {
         const uint8_t c = static_cast<uint8_t>(_rxBuffer.at(i));
-        if (!mavlink_parse_char(MAVLINK_COMM_0, c, &msg, &status)) {
-            continue;
-        }
+        if (!mavlink_parse_char(MAVLINK_COMM_0, c, &msg, &status)) continue;
+
         newMessages++;
-        _testPacketsReceived++;
 
         int found = -1;
         {
@@ -890,30 +839,33 @@ void DataLossTester::_onReadyRead() {
 
         if (found >= 0) {
             for (int k = int(_nextExpectedIdx); k < found; ++k) {
-                if (_sentPackets[k].info) {
-                    _sentPackets[k].info->incrementSeqLost();
+                if (MessageStats* s = _activeTest->find(_sentPackets[k].msgid)) {
+                    s->incrementSeqLost();
                 }
                 lostBySeq++;
             }
-            if (_sentPackets[found].info) {
-                _sentPackets[found].info->incrementReceived();
-
+            if (MessageStats* s = _activeTest->find(_sentPackets[found].msgid)) {
+                s->incrementReceived();
                 const qint64 rtt = QDateTime::currentMSecsSinceEpoch() - _sentPackets[found].sentTimeMs;
                 if (rtt >= 0) {
-                    _sentPackets[found].info->addRttSample(double(rtt));
+                    s->addRttSample(double(rtt));
                 }
             }
             _nextExpectedIdx = quint32(found + 1);
+        } else {
+            MessageStats* s = _activeTest->getOrCreate(msg.msgid, getMessageName(msg.msgid));
+            s->incrementUnexpected();
         }
 
         if (_isWaitingForResponse && msg.seq == _expectedResponseSeq) {
             _isWaitingForResponse = false;
-            _expectedInfo         = nullptr;
+            _expectedMsgId = 0;
             _waitResponseTimer.stop();
 
             if (_testPacketsSent >= _packetsPerTest) {
                 _disconnectTimer.start();
-            } else {
+            }
+            else {
                 _sendMessagesTimer.start();
             }
         }
@@ -921,13 +873,10 @@ void DataLossTester::_onReadyRead() {
     _rxBuffer.clear();
 
     if (newMessages > 0) {
-        _packetsReceived += newMessages;
-        emit packetsReceivedChanged();
+        _activeTest->incrementPacketsReceived(newMessages);
     }
-
-    if (lostBySeq > 0) {
-        _packetsLostBySequence += lostBySeq;
-        emit packetsLostBySequenceChanged();
+    if (lostBySeq   > 0) {
+        _activeTest->incrementPacketsLostBySequence(lostBySeq);
     }
 
     if (!_shouldWaitForResponse) {
@@ -940,41 +889,29 @@ void DataLossTester::_onMessageEnabledChanged() {
 }
 
 void DataLossTester::_onStatsUpdateTimeout() {
-    if (!_testElapsedTimer.isValid()) {
-        return;
-    }
-
-    _elapsedSeconds = _testElapsedTimer.elapsed() / 1000.0;
-    emit elapsedSecondsChanged();
+    if (!_testElapsedTimer.isValid()) return;
 
     const qint64 nowMs = _testElapsedTimer.elapsed();
-    _speedHistory.append({ nowMs, _packetsSent, _packetsReceived, _bytesSent, _bytesReceived });
-
-    while (_speedHistory.size() > 1 && (nowMs - _speedHistory.first().timeMs) > _speedWindowMs) {
-        _speedHistory.removeFirst();
-    }
-
-    emit speedStatsChanged();
+    _activeTest->setElapsedSeconds(nowMs / 1000.0);
+    _activeTest->recordSpeedSample(nowMs);
 }
 
 void DataLossTester::_reconcileSequenceAtEnd() {
-    if (_sentPackets.isEmpty()) return;
+    if (_sentPackets.isEmpty()) {
+        return;
+    }
 
     const int remaining = _sentPackets.size() - int(_nextExpectedIdx);
-    if (remaining <= 0) return;
+    if (remaining <= 0) {
+        return;
+    }
 
     for (int i = int(_nextExpectedIdx); i < _sentPackets.size(); ++i) {
-        if (_sentPackets[i].info) {
-            _sentPackets[i].info->incrementSeqLost();
+        if (MessageStats* s = _activeTest->find(_sentPackets[i].msgid)) {
+            s->incrementSeqLost();
         }
     }
-    _packetsLostBySequence += remaining;
-    emit packetsLostBySequenceChanged();
-
-    qCDebug(DataLossTesterLog)
-        << "End-of-test reconciliation: tail loss +" << remaining
-        << "(sent =" << _sentPackets.size()
-        << ", accounted =" << _nextExpectedIdx << ")";
+    _activeTest->incrementPacketsLostBySequence(remaining);
 }
 
 TestMessageInfo* DataLossTester::_nextEnabledMessage() {
