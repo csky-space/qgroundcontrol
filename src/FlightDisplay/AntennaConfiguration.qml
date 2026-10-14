@@ -375,12 +375,22 @@ ToolStripAction {
                 }
             }
 
+
+            RowLayout {
+                Layout.alignment: Qt.AlignCenter
+                spacing:          8
+
+                QGCLabel {
+                    text: "Antenna Select"
+                }
+            }
+
             RowLayout {
                 Layout.alignment: Qt.AlignCenter
                 spacing:          8
 
                 QGCButton {
-                    text:      "Antenna 1"
+                    text:      "Харченко"
                     enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 0 : false
                     onClicked: {
@@ -391,7 +401,7 @@ ToolStripAction {
                 }
 
                 QGCButton {
-                    text:      "Antenna 2"
+                    text:      "ВК"
                     enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 1 : false
                     onClicked: {

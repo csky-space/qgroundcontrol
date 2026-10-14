@@ -1,7 +1,13 @@
 #include "TestMessageInfo.h"
 
-TestMessageInfo::TestMessageInfo(QString name,  quint32 msgid,  std::function<void(mavlink_message_t&)> packCallback)
-    : _name(std::move(name)), _msgid(msgid), _packCallback(std::move(packCallback)) {}
+TestMessageInfo::TestMessageInfo(QString name,
+                                 quint32 msgid,
+                                 std::function<void(mavlink_message_t&)> packCallback,
+                                 quint32 commandId)
+    : _name(std::move(name))
+    , _msgid(msgid)
+    , _commandId(commandId)
+    , _packCallback(std::move(packCallback)) {}
 
 QString TestMessageInfo::name() const {
     return _name;
@@ -9,6 +15,10 @@ QString TestMessageInfo::name() const {
 
 quint32 TestMessageInfo::msgid() const {
     return _msgid;
+}
+
+quint32 TestMessageInfo::commandId() const {
+    return _commandId;
 }
 
 bool TestMessageInfo::active() const {

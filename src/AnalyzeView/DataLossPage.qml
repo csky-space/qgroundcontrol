@@ -339,7 +339,7 @@ AnalyzePage {
                         Rectangle {
                             Layout.columnSpan:      2
                             Layout.fillWidth:       true
-                            Layout.preferredHeight: 2
+                            Layout.preferredHeight: 1
                             Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
                             Layout.bottomMargin:    ScreenTools.defaultFontPixelHeight * 0.5
                             color:                  qgcPal.text
@@ -619,18 +619,19 @@ AnalyzePage {
                         Layout.preferredWidth:  950
                         spacing:                0
 
-                        readonly property real colMessage:     ScreenTools.defaultFontPixelWidth * 28
+                        readonly property real colMessage:     ScreenTools.defaultFontPixelWidth * 24
                         readonly property real colSent:        ScreenTools.defaultFontPixelWidth *  7
                         readonly property real colReceived:    ScreenTools.defaultFontPixelWidth *  8
                         readonly property real colUnexpected:  ScreenTools.defaultFontPixelWidth * 10
                         readonly property real colSeqLost:     ScreenTools.defaultFontPixelWidth *  8
-                        readonly property real coltimeouts:    ScreenTools.defaultFontPixelWidth *  9
-                        readonly property real colAvgRtt:      ScreenTools.defaultFontPixelWidth * 11
-                        readonly property real colMin:         ScreenTools.defaultFontPixelWidth *  7
-                        readonly property real colP50:         ScreenTools.defaultFontPixelWidth *  7
-                        readonly property real colP95:         ScreenTools.defaultFontPixelWidth *  7
-                        readonly property real colP99:         ScreenTools.defaultFontPixelWidth *  7
-                        readonly property real colMax:         ScreenTools.defaultFontPixelWidth *  7
+                        readonly property real coltimeouts:    ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real colRtt:         ScreenTools.defaultFontPixelWidth *  8
+                        readonly property real colAvg:         ScreenTools.defaultFontPixelWidth *  6
+                        readonly property real colMin:         ScreenTools.defaultFontPixelWidth *  6
+                        readonly property real colP50:         ScreenTools.defaultFontPixelWidth *  6
+                        readonly property real colP95:         ScreenTools.defaultFontPixelWidth *  6
+                        readonly property real colP99:         ScreenTools.defaultFontPixelWidth *  6
+                        readonly property real colMax:         ScreenTools.defaultFontPixelWidth *  6
                         readonly property real rowHeight:      ScreenTools.defaultFontPixelHeight * 1.7
                         readonly property real cellPadding:    ScreenTools.defaultFontPixelWidth  * 0.5
 
@@ -690,43 +691,50 @@ AnalyzePage {
                                     color:                 qgcPal.buttonHighlightText
                                 }
                                 QGCLabel {
-                                    Layout.preferredWidth: messageTable.colAvgRtt;
-                                    text:                  qsTr("rtt ms: avg");
+                                    Layout.preferredWidth: messageTable.colRtt;
+                                    text:                  qsTr("RTT ms:");
+                                    font.bold:             true;
+                                    horizontalAlignment:   Text.AlignRight;
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colAvg;
+                                    text:                  qsTr("Avg");
                                     font.bold:             true;
                                     horizontalAlignment:   Text.AlignRight;
                                     color:                 qgcPal.buttonHighlightText
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colMin;
-                                    text:                  qsTr("min");
-                                    font.bold:             true;
-                                    horizontalAlignment:   Text.AlignRight;
-                                    color:                 qgcPal.buttonHighlightText
-                                }
-                                QGCLabel {
-                                    Layout.preferredWidth: messageTable.colP50;
-                                    text:                  qsTr("p50");
-                                    font.bold:             true;
-                                    horizontalAlignment:   Text.AlignRight;
-                                    color:                 qgcPal.buttonHighlightText
-                                }
-                                QGCLabel {
-                                    Layout.preferredWidth: messageTable.colP95;
-                                    text:                  qsTr("p95");
-                                    font.bold:             true;
-                                    horizontalAlignment:   Text.AlignRight;
-                                    color:                 qgcPal.buttonHighlightText
-                                }
-                                QGCLabel {
-                                    Layout.preferredWidth: messageTable.colP99;
-                                    text:                  qsTr("p99");
+                                    text:                  qsTr("Min");
                                     font.bold:             true;
                                     horizontalAlignment:   Text.AlignRight;
                                     color:                 qgcPal.buttonHighlightText
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colMax;
-                                    text:                  qsTr("max");
+                                    text:                  qsTr("Max");
+                                    font.bold:             true;
+                                    horizontalAlignment:   Text.AlignRight;
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colP50;
+                                    text:                  qsTr("P50");
+                                    font.bold:             true;
+                                    horizontalAlignment:   Text.AlignRight;
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colP95;
+                                    text:                  qsTr("P95");
+                                    font.bold:             true;
+                                    horizontalAlignment:   Text.AlignRight;
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colP99;
+                                    text:                  qsTr("P99");
                                     font.bold:             true;
                                     horizontalAlignment:   Text.AlignRight;
                                     color:                 qgcPal.buttonHighlightText
@@ -787,7 +795,12 @@ AnalyzePage {
                                         color:                 modelData.timeouts > 0 ? qgcPal.colorRed : qgcPal.text
                                     }
                                     QGCLabel {
-                                        Layout.preferredWidth: messageTable.colAvgRtt
+                                        Layout.preferredWidth: messageTable.colRtt
+                                        text:                  ""
+                                        horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: messageTable.colAvg
                                         text:                  modelData.rttAvgMs > 0 ? modelData.rttAvgMs.toFixed(2) : "-"
                                         horizontalAlignment:   Text.AlignRight
                                     }
@@ -795,6 +808,12 @@ AnalyzePage {
                                         Layout.preferredWidth: messageTable.colMin
                                         text:                  modelData.received > 0 ? modelData.rttMinMs.toFixed(1) : "-"
                                         horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: messageTable.colMax
+                                        text:                  modelData.received > 0 ? modelData.rttMaxMs.toFixed(1) : "-"
+                                        horizontalAlignment:   Text.AlignRight
+                                        color:                 modelData.rttMaxMs > modelData.rttP99Ms * 2 ? qgcPal.colorRed : qgcPal.text
                                     }
                                     QGCLabel {
                                         Layout.preferredWidth: messageTable.colP50
@@ -811,12 +830,6 @@ AnalyzePage {
                                         text:                  modelData.received > 0 ? modelData.rttP99Ms.toFixed(1) : "-"
                                         horizontalAlignment:   Text.AlignRight
                                         color:                 modelData.rttP99Ms > modelData.rttP50Ms * 2 ? qgcPal.colorOrange : qgcPal.text
-                                    }
-                                    QGCLabel {
-                                        Layout.preferredWidth: messageTable.colMax
-                                        text:                  modelData.received > 0 ? modelData.rttMaxMs.toFixed(1) : "-"
-                                        horizontalAlignment:   Text.AlignRight
-                                        color:                 modelData.rttMaxMs > modelData.rttP99Ms * 2 ? qgcPal.colorRed : qgcPal.text
                                     }
                                 }
                             }
@@ -875,12 +888,22 @@ AnalyzePage {
                                     color:                 QGroundControl.dataLossTester.activeTest.waitTimeouts > 0 ? qgcPal.colorRed : qgcPal.text
                                 }
                                 QGCLabel {
-                                    Layout.preferredWidth: messageTable.colAvgRtt;
+                                    Layout.preferredWidth: messageTable.colRtt;
+                                    text:                  "";
+                                    font.bold:             true
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colAvg;
                                     text:                  "";
                                     font.bold:             true
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colMin;
+                                    text:                  "";
+                                    font.bold:             true
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colMax;
                                     text:                  "";
                                     font.bold:             true
                                 }
@@ -896,11 +919,6 @@ AnalyzePage {
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colP99;
-                                    text:                  "";
-                                    font.bold:             true
-                                }
-                                QGCLabel {
-                                    Layout.preferredWidth: messageTable.colMax;
                                     text:                  "";
                                     font.bold:             true
                                 }

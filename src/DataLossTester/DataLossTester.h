@@ -78,7 +78,7 @@ public:
     Q_INVOKABLE void stopTest();
     Q_INVOKABLE void setAllMessagesEnabled(bool state);
     Q_INVOKABLE static QString getMessageName(quint32 msgid);
-
+    Q_INVOKABLE static QString getCommandName(quint32 commandId);
 signals:
     void transportTypeChanged();
     void addressChanged();
@@ -142,7 +142,7 @@ private:
     bool               _isWaitingForResponse = false;
 
     quint32 _testPacketsSent       = 0;   // счётчик текущего прогона
-    quint32 _expectedMsgId         = 0;
+    quint32 _expectedStatsId       = 0;
     quint32 _nextExpectedIdx       = 0;
     quint8  _expectedResponseSeq   = 0;
     bool    _endReconciled         = false;
@@ -150,7 +150,7 @@ private:
 
     struct SentPacket {
         quint8  seq        = 0;
-        quint32 msgid      = 0;
+        quint32 statsId    = 0;
         qint64  sentTimeMs = 0;
     };
     QVector<SentPacket> _sentPackets;
@@ -179,6 +179,9 @@ private:
     static const char* _isLowLatencyModeKey;
     static const char* _shouldWaitForResponseKey;
     static const char* _waitResponseIntervalKey;
+
+    static quint32 _statsKeyFor(quint32 msgid, quint32 commandId);
+    static quint32 _extractCommandId(const mavlink_message_t& msg);
 };
 
 #endif // C_DATA_LOSS_TESTER_H
