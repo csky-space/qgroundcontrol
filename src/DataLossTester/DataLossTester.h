@@ -32,7 +32,7 @@ public:
 
     virtual void setToolbox(QGCToolbox* toolbox);
 
-    // ── Настройки ──────────────────────────────────────────────
+    // ── Настройки ─────────────────────────────────────────────
     Q_PROPERTY(TransportType transportType       READ transportType       WRITE setTransportType       NOTIFY transportTypeChanged)
     Q_PROPERTY(QString       address             READ address             WRITE setAddress             NOTIFY addressChanged)
     Q_PROPERTY(quint16       port                READ port                WRITE setPort                NOTIFY portChanged)
@@ -49,6 +49,11 @@ public:
     Q_PROPERTY(TestRecord*   activeTest            READ activeTest            NOTIFY activeTestChanged)
     Q_PROPERTY(QVariantList  testHistory           READ testHistory           NOTIFY testHistoryChanged)
 
+    // ── Настройки сообщений ───────────────────────────────────
+    Q_PROPERTY(double        zeroFilledPacketChance    READ zeroFilledPacketChance    WRITE setZeroFilledPacketChance    NOTIFY zeroFilledPacketChanceChanged)
+    Q_PROPERTY(quint32       ftpPayloadSize            READ ftpPayloadSize            WRITE setFtpPayloadSize            NOTIFY ftpPayloadSizeChanged)
+
+
     TransportType transportType() const;
     QString       address() const;
     quint16       port() const;
@@ -64,6 +69,9 @@ public:
     TestRecord*   activeTest() const;
     QVariantList  testHistory() const;
 
+    double        zeroFilledPacketChance() const;
+    quint32       ftpPayloadSize() const;
+
     void setTransportType(TransportType type);
     void setAddress(QString address);
     void setPort(quint16 port);
@@ -72,6 +80,8 @@ public:
     void setWaitInterval(quint32 ms);
     void setShouldWait(bool state);
     void setIsLowLatencyMode(bool state);
+    void setZeroFilledPacketChance(double value);
+    void setFtpPayloadSize(quint32 value);
 
     Q_INVOKABLE void resetSettings();
     Q_INVOKABLE void startTest();
@@ -79,6 +89,7 @@ public:
     Q_INVOKABLE void setAllMessagesEnabled(bool state);
     Q_INVOKABLE static QString getMessageName(quint32 msgid);
     Q_INVOKABLE static QString getCommandName(quint32 commandId);
+
 signals:
     void transportTypeChanged();
     void addressChanged();
@@ -95,6 +106,9 @@ signals:
 
     void activeTestChanged();
     void testHistoryChanged();
+
+    void zeroFilledPacketChanceChanged();
+    void ftpPayloadSizeChanged();
 
 private slots:
     void _onReadyRead();
@@ -154,6 +168,9 @@ private:
         qint64  sentTimeMs = 0;
     };
     QVector<SentPacket> _sentPackets;
+
+    double  _zeroFilledPacketChance = 0.5;
+    quint32 _ftpPayloadSize = 239;
 
     DataLossTransport* _createTransport(TransportType type);
 

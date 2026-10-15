@@ -152,7 +152,8 @@ private:
     int                     _currentStateMachineIndex   = -1;
     uint16_t                _expectedIncomingSeqNumber  = 0;
     
-    static const int _ackOrNakTimeoutMsecs  = 1000;
-    static const int _maxRetry              = 3;
+    static const int _ackOrNakTimeoutMsecs         = 1000;
+    static const int _maxRetry                     = 3;
+    static const uint32_t _maxBurstReadPayloadSize = 110;
 };
 

@@ -73,8 +73,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
     static constexpr uint8_t systemId    = 1;
     static constexpr uint8_t componentId = 1;
 
-    addMessage("HEARTBEAT", MAVLINK_MSG_ID_HEARTBEAT, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("HEARTBEAT", MAVLINK_MSG_ID_HEARTBEAT, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_heartbeat_pack(systemId, componentId, &msg,
                 MAV_TYPE_GENERIC,
                 MAV_AUTOPILOT_GENERIC,
@@ -95,8 +95,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MAV_CMD_REQUEST_MESSAGE", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MAV_CMD_REQUEST_MESSAGE", MAVLINK_MSG_ID_COMMAND_LONG, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
                 1, 1, MAV_CMD_REQUEST_MESSAGE, 0,
@@ -111,8 +111,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     }, MAV_CMD_REQUEST_MESSAGE);
 
-    addMessage("MAV_CMD_SET_MESSAGE_INTERVAL ", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MAV_CMD_SET_MESSAGE_INTERVAL ", MAVLINK_MSG_ID_COMMAND_LONG, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
                 1, 1, MAV_CMD_SET_MESSAGE_INTERVAL, 0,
@@ -127,8 +127,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     }, MAV_CMD_SET_MESSAGE_INTERVAL);
 
-    addMessage("BATTERY_STATUS", MAVLINK_MSG_ID_BATTERY_STATUS, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("BATTERY_STATUS", MAVLINK_MSG_ID_BATTERY_STATUS, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             uint16_t voltages[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
             uint16_t voltages_ext[4] = {0, 0, 0, 0};
             mavlink_msg_battery_status_pack(
@@ -153,16 +153,16 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("SYSTEM_TIME", MAVLINK_MSG_ID_SYSTEM_TIME, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("SYSTEM_TIME", MAVLINK_MSG_ID_SYSTEM_TIME, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_system_time_pack(systemId, componentId, &msg, 1234567890123456ULL, 987654321u);
         } else {
             mavlink_msg_system_time_pack(systemId, componentId, &msg, 0, 0);
         }
     });
 
-    addMessage("STATUSTEXT", MAVLINK_MSG_ID_STATUSTEXT, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("STATUSTEXT", MAVLINK_MSG_ID_STATUSTEXT, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             const char text[] = "";
             mavlink_msg_statustext_pack(systemId, componentId, &msg, MAV_SEVERITY_INFO, text, 0, 0);
         } else {
@@ -171,8 +171,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("ATTITUDE", MAVLINK_MSG_ID_ATTITUDE, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("ATTITUDE", MAVLINK_MSG_ID_ATTITUDE, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_attitude_pack(
                 systemId, componentId, &msg, 0, 0, 0, 0, 0, 0, 0);
         } else {
@@ -184,16 +184,16 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("VFR_HUD", MAVLINK_MSG_ID_VFR_HUD, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("VFR_HUD", MAVLINK_MSG_ID_VFR_HUD, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_vfr_hud_pack(systemId, componentId, &msg, 0, 0, 0, 0, 0, 0);
         } else {
             mavlink_msg_vfr_hud_pack(systemId, componentId, &msg, 12.5f, 13.7f, 270, 55, 120.5f, 1.2f);
         }
     });
 
-    addMessage("PARAM_VALUE", MAVLINK_MSG_ID_PARAM_VALUE, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("PARAM_VALUE", MAVLINK_MSG_ID_PARAM_VALUE, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             char paramId[16] = "";
             mavlink_msg_param_value_pack(systemId, componentId, &msg, paramId, 0, 0, 0, 0);
         } else {
@@ -202,8 +202,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("REQUEST_DATA_STREAM", MAVLINK_MSG_ID_REQUEST_DATA_STREAM, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("REQUEST_DATA_STREAM", MAVLINK_MSG_ID_REQUEST_DATA_STREAM, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_request_data_stream_pack(
                 systemId, componentId, &msg,
                 0, 0, 0, 0, 0
@@ -216,16 +216,18 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("FILE_TRANSFER_PROTOCOL", MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL, [](mavlink_message_t& msg) {
+    addMessage("FILE_TRANSFER_PROTOCOL", MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL, [this](mavlink_message_t& msg) {
         uint8_t payload[251];
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
-            for (int i = 0; i < 251; ++i) payload[i] = 0;
+        for (int i = 0; i < 251; i++) {
+            payload[i] = 0;
+        }
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_file_transfer_protocol_pack(
                 systemId, componentId, &msg,
                 0, 0, 0, payload
             );
         } else {
-            for (int i = 0; i < 251; ++i) {
+            for (uint32_t i = 0; i < _ftpPayloadSize; i++) {
                 payload[i] = static_cast<uint8_t>((i * 13 + 7) & 0xFF);
             }
             mavlink_msg_file_transfer_protocol_pack(
@@ -235,8 +237,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MAV_CMD_REQUEST_CAMERA_INFORMATION", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MAV_CMD_REQUEST_CAMERA_INFORMATION", MAVLINK_MSG_ID_COMMAND_LONG, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
                 0, 0, MAV_CMD_REQUEST_CAMERA_INFORMATION, 0,
@@ -251,8 +253,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     }, MAV_CMD_REQUEST_CAMERA_INFORMATION);
 
-    addMessage("MAV_CMD_REQUEST_CAMERA_SETTINGS", MAVLINK_MSG_ID_COMMAND_LONG, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MAV_CMD_REQUEST_CAMERA_SETTINGS", MAVLINK_MSG_ID_COMMAND_LONG, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_command_long_pack(
                 systemId, componentId, &msg,
                 0, 0, MAV_CMD_REQUEST_CAMERA_SETTINGS, 0,
@@ -267,8 +269,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     }, MAV_CMD_REQUEST_CAMERA_SETTINGS);
 
-    addMessage("MISSION_REQUEST_LIST", MAVLINK_MSG_ID_MISSION_REQUEST_LIST, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MISSION_REQUEST_LIST", MAVLINK_MSG_ID_MISSION_REQUEST_LIST, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_mission_request_list_pack(
                 systemId, componentId, &msg,
                 0, 0, 0
@@ -281,8 +283,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MISSION_REQUEST_INT", MAVLINK_MSG_ID_MISSION_REQUEST_INT, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MISSION_REQUEST_INT", MAVLINK_MSG_ID_MISSION_REQUEST_INT, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_mission_request_int_pack(
                 systemId, componentId, &msg,
                 0, 0, 0, 0
@@ -295,8 +297,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("MISSION_ACK", MAVLINK_MSG_ID_MISSION_ACK, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("MISSION_ACK", MAVLINK_MSG_ID_MISSION_ACK, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_mission_ack_pack(
                 systemId, componentId, &msg,
                 0, 0, 0, 0
@@ -309,8 +311,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("PARAM_REQUEST_LIST", MAVLINK_MSG_ID_PARAM_REQUEST_LIST, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("PARAM_REQUEST_LIST", MAVLINK_MSG_ID_PARAM_REQUEST_LIST, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             mavlink_msg_param_request_list_pack(
                 systemId, componentId, &msg,
                 0, 0
@@ -323,8 +325,8 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("PARAM_REQUEST_READ", MAVLINK_MSG_ID_PARAM_REQUEST_READ, [](mavlink_message_t& msg) {
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+    addMessage("PARAM_REQUEST_READ", MAVLINK_MSG_ID_PARAM_REQUEST_READ, [this](mavlink_message_t& msg) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             char paramId[16] = "";
             mavlink_msg_param_request_read_pack(
                 systemId, componentId, &msg,
@@ -339,12 +341,12 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         }
     });
 
-    addMessage("RC_CHANNELS_OVERRIDE ", MAVLINK_MSG_ID_RC_CHANNELS_OVERRIDE, [](mavlink_message_t& msg) {
+    addMessage("RC_CHANNELS_OVERRIDE ", MAVLINK_MSG_ID_RC_CHANNELS_OVERRIDE, [this](mavlink_message_t& msg) {
         static QRandomGenerator rng(QRandomGenerator::global()->generate());
 
         mavlink_rc_channels_override_t rc{};
 
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             rc.target_system    = 0;
             rc.target_component = 0;
 
@@ -393,10 +395,10 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
         mavlink_msg_rc_channels_override_encode(systemId, componentId, &msg, &rc);
     });
 
-    addMessage("ENCAPSULATED_DATA", MAVLINK_MSG_ID_ENCAPSULATED_DATA, [](mavlink_message_t& msg) {
+    addMessage("ENCAPSULATED_DATA", MAVLINK_MSG_ID_ENCAPSULATED_DATA, [this](mavlink_message_t& msg) {
         constexpr uint32_t dataSize = 240;
         uint8_t data[dataSize];
-        if (QRandomGenerator::global()->generateDouble() < 0.5) {
+        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
             for (int i = 0; i < dataSize; i++) {
                 data[i] = 0;
             }
@@ -481,6 +483,14 @@ QVariantList DataLossTester::testHistory() const {
     return list;
 }
 
+double DataLossTester::zeroFilledPacketChance() const {
+    return _zeroFilledPacketChance;
+}
+
+quint32 DataLossTester::ftpPayloadSize() const {
+    return _ftpPayloadSize;
+}
+
 void DataLossTester::setTransportType(TransportType type) {
     if (_transportType == type) {
         return;
@@ -551,6 +561,22 @@ void DataLossTester::setIsLowLatencyMode(bool state) {
     _isLowLatencyMode = state;
     emit isLowLatencyModeChanged();
     _saveSettings();
+}
+
+void DataLossTester::setZeroFilledPacketChance(double value) {
+    if (_zeroFilledPacketChance == value) {
+        return;
+    }
+    _zeroFilledPacketChance = std::clamp(value, 0.0, 1.0);
+    emit zeroFilledPacketChanceChanged();
+}
+
+void DataLossTester::setFtpPayloadSize(quint32 value) {
+    if (_ftpPayloadSize == value) {
+        return;
+    }
+    _ftpPayloadSize = std::clamp(value, 1u, 251u);
+    emit ftpPayloadSizeChanged();
 }
 
 void DataLossTester::resetSettings() {

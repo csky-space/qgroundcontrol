@@ -113,7 +113,7 @@ AnalyzePage {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
                             text:              QGroundControl.dataLossTester.address
-                            placeholderText:   qsTr("127.0.0.1")
+                            placeholderText:   "127.0.0.1"
                             enabled:           !QGroundControl.dataLossTester.connected
 
                             onEditingFinished: QGroundControl.dataLossTester.address = text
@@ -126,7 +126,7 @@ AnalyzePage {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
                             text:              QGroundControl.dataLossTester.port
-                            placeholderText:   qsTr("9000")
+                            placeholderText:   "9000"
                             enabled:           !QGroundControl.dataLossTester.connected
 
                             onEditingFinished:  {
@@ -141,7 +141,7 @@ AnalyzePage {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
                             text:              QGroundControl.dataLossTester.packetsPerTest
-                            placeholderText:   qsTr("10000")
+                            placeholderText:   "10000"
                             enabled:           !QGroundControl.dataLossTester.connected
 
                             onEditingFinished:  {
@@ -156,7 +156,7 @@ AnalyzePage {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
                             text:              QGroundControl.dataLossTester.sendInterval
-                            placeholderText:   qsTr("20")
+                            placeholderText:   "20"
                             enabled:           !QGroundControl.dataLossTester.connected
 
                             onEditingFinished:  {
@@ -194,7 +194,7 @@ AnalyzePage {
                             Layout.columnSpan:  1
                             Layout.fillWidth:   true
                             text:               QGroundControl.dataLossTester.waitInterval
-                            placeholderText:    qsTr("200")
+                            placeholderText:    "200"
                             enabled:            !QGroundControl.dataLossTester.connected
                             visible:            QGroundControl.dataLossTester.shouldWait === true
 
@@ -333,6 +333,62 @@ AnalyzePage {
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.columnSpan:      2
+                            Layout.fillWidth:       true
+                            Layout.preferredHeight: 1
+                            Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
+                            Layout.bottomMargin:    ScreenTools.defaultFontPixelHeight * 0.5
+                            color:                  qgcPal.text
+                        }
+
+                        QGCLabel {
+                            Layout.columnSpan: 2
+                            text: qsTr("Message Generation Settings:")
+                        }
+
+                        QGCLabel {
+                            Layout.columnSpan: 1
+                            text: qsTr("Zero filled packet chance (percent):")
+                        }
+                        QGCTextField {
+                            Layout.columnSpan: 1
+                            Layout.fillWidth:  true
+                            text:              QGroundControl.dataLossTester.zeroFilledPacketChance * 100
+                            placeholderText:   "50.0"
+                            enabled:           !QGroundControl.dataLossTester.connected
+
+                            onEditingFinished:  {
+                                let value = parseFloat(text);
+                                if (isNaN(value)) value = 50.0;
+                                value = Math.min(Math.max(value, 0.0), 100.0);
+
+                                text = value;
+                                QGroundControl.dataLossTester.zeroFilledPacketChance = value / 100;
+                            }
+                        }
+
+                        QGCLabel {
+                            Layout.columnSpan: 1
+                            text: qsTr("FTP Payload Size:")
+                        }
+                        QGCTextField {
+                            Layout.columnSpan: 1
+                            Layout.fillWidth:  true
+                            text:              QGroundControl.dataLossTester.ftpPayloadSize
+                            placeholderText:   "251"
+                            enabled:           !QGroundControl.dataLossTester.connected
+
+                            onEditingFinished:  {
+                                let value = parseInt(text);
+                                if (isNaN(value)) value = 251;
+                                value = Math.floor(Math.min(Math.max(value, 1), 251));
+
+                                text = value;
+                                QGroundControl.dataLossTester.ftpPayloadSize = value;
                             }
                         }
 

@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QDir>
 #include <string>
+#include <algorithm>
 
 QGC_LOGGING_CATEGORY(FTPManagerLog, "FTPManagerLog")
 
@@ -312,7 +313,7 @@ void FTPManager::_burstReadFileWorker(bool firstRequest)
     request.hdr.session = _downloadState.sessionId;
     request.hdr.opcode  = MavlinkFTP::kCmdBurstReadFile;
     request.hdr.offset  = _downloadState.expectedOffset;
-    request.hdr.size    = sizeof(request.data);
+    request.hdr.size    = std::clamp(_maxBurstReadPayloadSize, 1u, static_cast<uint32_t>(sizeof(request.data)));
 
     if (firstRequest) {
         _downloadState.retryCount = 0;
@@ -432,7 +433,8 @@ void FTPManager::_fillMissingBlocksWorker(bool firstRequest)
         MavlinkFTP::Request request{};
         MissingData_t&      missingData = _downloadState.rgMissingData.first();
 
-        uint32_t cBytesToRead = qMin((uint32_t)sizeof(request.data), missingData.cBytesMissing);
+        const uint32_t cMaxPayloadSize = std::clamp(_maxBurstReadPayloadSize, 1u, static_cast<uint32_t>(sizeof(request.data)));
+        const uint32_t cBytesToRead    = qMin(cMaxPayloadSize, missingData.cBytesMissing);
 
         qCDebug(FTPManagerLog) << "_fillMissingBlocksBegin: offset:cBytesToRead" << missingData.offset << cBytesToRead;
 

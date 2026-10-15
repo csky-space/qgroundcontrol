@@ -353,10 +353,14 @@ ToolStripAction {
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
+                spacing:          10
 
                 QGCButton {
-                    text:      "Send"
-                    enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    text:                  "Turn to Target"
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+
                     onClicked: {
                         if (QGroundControl.antennaController) {
                             QGroundControl.antennaController.setCurrentAngle(Math.round(antennaDropPanel.targetAngle));
@@ -364,17 +368,53 @@ ToolStripAction {
                     }
                 }
                 QGCButton {
-                    text:      "To zero"
-                    enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    text:                  "Turn to Zero"
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     onClicked: {
                         if (QGroundControl.antennaController) {
                             antennaDropPanel.targetAngle = 0;
-                            QGroundControl.antennaController.setCurrentAngle(0);
+                            angleInput.text = antennaDropPanel.targetAngle.toFixed(0);
+                            QGroundControl.antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
                         }
                     }
                 }
             }
 
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing:          10
+
+                QGCButton {
+                    text:                  "Rotate: -10"
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+
+                    onClicked: {
+                        if (QGroundControl.antennaController) {
+                            antennaDropPanel.targetAngle = Math.min(Math.max(antennaDropPanel.currentAngle - 10, antennaDropPanel.minAngle), antennaDropPanel.maxAngle);
+                            angleInput.text = antennaDropPanel.targetAngle.toFixed(0);
+                            QGroundControl.antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
+                        }
+                    }
+                }
+                QGCButton {
+                    text:                  "Rotate: +10"
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+
+                    onClicked: {
+                        if (QGroundControl.antennaController) {
+                            antennaDropPanel.targetAngle = Math.min(Math.max(antennaDropPanel.currentAngle + 10, antennaDropPanel.minAngle), antennaDropPanel.maxAngle);
+                            angleInput.text = antennaDropPanel.targetAngle.toFixed(0);
+                            QGroundControl.antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
+                        }
+                    }
+                }
+            }
 
             RowLayout {
                 Layout.alignment: Qt.AlignCenter
@@ -390,7 +430,7 @@ ToolStripAction {
                 spacing:          8
 
                 QGCButton {
-                    text:      "Харченко"
+                    text:      "Antenna ВК"
                     enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 0 : false
                     onClicked: {
@@ -401,7 +441,7 @@ ToolStripAction {
                 }
 
                 QGCButton {
-                    text:      "ВК"
+                    text:      "Antenna Х"
                     enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 1 : false
                     onClicked: {
