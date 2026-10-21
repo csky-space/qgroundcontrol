@@ -655,6 +655,67 @@ void DataLossTester::setAllMessagesEnabled(bool enabled) {
     }
 }
 
+void DataLossTester::setActiveTest(TestRecord* record) {
+    if (!record) {
+        return;
+    }
+    if (_connected) {
+        qCWarning(DataLossTesterLog) << "Cannot switch test record while test is running";
+        return;
+    }
+    if (_activeTest == record) {
+        return;
+    }
+    _activeTest = record;
+    emit activeTestChanged();
+}
+
+void DataLossTester::removeTestRecord(TestRecord* record) {
+    if (!record || _connected) {
+        return;
+    }
+
+    const int idx = _testHistory.indexOf(record);
+    if (idx < 0) {
+        return;
+    }
+
+    const bool wasActive = (_activeTest == record);
+    _testHistory.removeAt(idx);
+
+    if (wasActive) {
+        if (_testHistory.isEmpty()) {
+            _activeTest = new TestRecord(this);
+        } else {
+            _activeTest = _testHistory.last();
+        }
+        emit activeTestChanged();
+    }
+
+    emit testHistoryChanged();
+    record->deleteLater();
+}
+
+void DataLossTester::clearTestHistory() {
+    if (_connected) {
+        return;
+    }
+
+    const bool activeWasInHistory = _testHistory.contains(_activeTest);
+
+    for (auto* r : _testHistory) {
+        r->deleteLater();
+    }
+    _testHistory.clear();
+
+    if (activeWasInHistory || _activeTest == nullptr) {
+        _activeTest = new TestRecord(this);
+        emit activeTestChanged();
+    }
+
+    emit testHistoryChanged();
+}
+
 QString DataLossTester::getMessageName(quint32 msgid) {
     const mavlink_message_info_t* info = mavlink_get_message_info_by_id(msgid);
     if (info && info->name) {

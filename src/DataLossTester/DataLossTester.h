@@ -87,6 +87,9 @@ public:
     Q_INVOKABLE void startTest();
     Q_INVOKABLE void stopTest();
     Q_INVOKABLE void setAllMessagesEnabled(bool state);
+    Q_INVOKABLE void setActiveTest(TestRecord* record);
+    Q_INVOKABLE void removeTestRecord(TestRecord* record);
+    Q_INVOKABLE void clearTestHistory();
     Q_INVOKABLE static QString getMessageName(quint32 msgid);
     Q_INVOKABLE static QString getCommandName(quint32 commandId);
 
@@ -155,7 +158,7 @@ private:
     bool               _connected            = false;
     bool               _isWaitingForResponse = false;
 
-    quint32 _testPacketsSent       = 0;   // счётчик текущего прогона
+    quint32 _testPacketsSent       = 0;
     quint32 _expectedStatsId       = 0;
     quint32 _nextExpectedIdx       = 0;
     quint8  _expectedResponseSeq   = 0;
@@ -170,7 +173,7 @@ private:
     QVector<SentPacket> _sentPackets;
 
     double  _zeroFilledPacketChance = 0.5;
-    quint32 _ftpPayloadSize = 239;
+    quint32 _ftpPayloadSize = 251;
 
     DataLossTransport* _createTransport(TransportType type);
 

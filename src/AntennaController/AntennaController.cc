@@ -123,17 +123,41 @@ void AntennaController::setCurrentAngle(qint32 angle) {
         qCDebug(AntennaControllerLog) << "New angle clamped to value:" << angle;
     }
 
-    QByteArray buffer(6, 0);
-    buffer[0] = char(0xFA);
-    buffer[1] = char(0x11);
-    buffer[2] = static_cast<char>( angle        & 0xFF);
-    buffer[3] = static_cast<char>((angle >> 8)  & 0xFF);
-    buffer[4] = static_cast<char>((angle >> 16) & 0xFF);
-    buffer[5] = static_cast<char>((angle >> 24) & 0xFF);
+    QJsonObject request;
+    request["command"] = QStringLiteral("angle");
+    request["angle"]   = angle;
+
+    const QByteArray buffer = QJsonDocument(request).toJson(QJsonDocument::Compact);
 
     qCDebug(AntennaControllerLog) << "Sending set angle request. angle:" << angle;
 
-    _sendCommand(buffer, [this, angle](const QByteArray& response){
+    _sendCommand("api/v1/plugins/17/commands", buffer, [this, angle](const QByteArray& response){
+        QJsonParseError parseError{};
+        const QJsonDocument doc = QJsonDocument::fromJson(response, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+            qCWarning(AntennaControllerLog) << "Failed to parse response:" << parseError.errorString() << "raw:" << response;
+            return;
+        }
+
+        const QJsonObject root = doc.object();
+        const bool ok = root.value(QStringLiteral("ok")).toBool(false);
+
+        if (!ok) {
+            const QJsonObject error = root.value(QStringLiteral("error")).toObject();
+            qCWarning(AntennaControllerLog)
+                << "Set angle failed."
+                << "request_id:" << root.value(QStringLiteral("request_id")).toString()
+                << "code:"       << error.value(QStringLiteral("code")).toString()
+                << "message:"    << error.value(QStringLiteral("message")).toString();
+            return;
+        }
+
+        const QJsonObject data = root.value(QStringLiteral("data")).toObject();
+        const QString state = data.value(QStringLiteral("state")).toString();
+        if (state != QLatin1String("accepted")) {
+            qCDebug(AntennaControllerLog) << "Unexpected state in response:" << state;
+        }
+
         if (_currentAngle != angle) {
             qCDebug(AntennaControllerLog) << "Current angle changed:" << _currentAngle << "=>" << angle;
             _currentAngle = angle;
@@ -144,24 +168,52 @@ void AntennaController::setCurrentAngle(qint32 angle) {
 
 void AntennaController::setCurrentAntenna(qint32 index) {
     if (_isBusy) {
-        qCDebug(AntennaControllerLog) << "Can not change curent antenna. Waiting for response.";
+        qCDebug(AntennaControllerLog) << "Can not change current antenna. Waiting for response.";
         return;
     }
 
-    if (index >= _antennasCount) {
+    if (index < 0 || index >= _antennasCount) {
         qCDebug(AntennaControllerLog) << "Antenna index is out of range:" << index << "/" << _antennasCount;
         return;
     }
 
     const qint32 id = index + 1;
 
-    QByteArray buffer(3, 0);
-    buffer[0] = char(0xFA);
-    buffer[1] = char(0x12);
-    buffer[2] = static_cast<char>(id);
+    QJsonObject request;
+    request["command"] = QStringLiteral("antenna");
+    request["antenna"] = id;
 
-    qCDebug(AntennaControllerLog) << "Sending set antenna request. antenna id:" << id;
-    _sendCommand(buffer, [this, index](const QByteArray&) {
+    const QByteArray buffer = QJsonDocument(request).toJson(QJsonDocument::Compact);
+
+    qCDebug(AntennaControllerLog) << "Sending set antenna request. antenna id:" << id << "payload:" << buffer;
+
+    _sendCommand("api/v1/plugins/18/commands", buffer, [this, index](const QByteArray& response) {
+        QJsonParseError parseError{};
+        const QJsonDocument doc = QJsonDocument::fromJson(response, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+            qCWarning(AntennaControllerLog) << "Failed to parse response:" << parseError.errorString() << "raw:" << response;
+            return;
+        }
+
+        const QJsonObject root = doc.object();
+        const bool ok = root.value(QStringLiteral("ok")).toBool(false);
+
+        if (!ok) {
+            const QJsonObject error = root.value(QStringLiteral("error")).toObject();
+            qCWarning(AntennaControllerLog)
+                << "Set antenna failed."
+                << "request_id:" << root.value(QStringLiteral("request_id")).toString()
+                << "code:"       << error.value(QStringLiteral("code")).toString()
+                << "message:"    << error.value(QStringLiteral("message")).toString();
+            return;
+        }
+
+        const QJsonObject data  = root.value(QStringLiteral("data")).toObject();
+        const QString     state = data.value(QStringLiteral("state")).toString();
+        if (state != QLatin1String("accepted")) {
+            qCDebug(AntennaControllerLog) << "Unexpected state in response:" << state;
+        }
+
         if (_currentAntenna != index) {
             qCDebug(AntennaControllerLog) << "Current antenna changed:" << _currentAntenna << "=>" << index;
             _currentAntenna = index;
@@ -319,7 +371,7 @@ void AntennaController::_loadSettings() {
     qCDebug(AntennaControllerLog) << "settings loaded";
 }
 
-void AntennaController::_sendCommand(const QByteArray& bytes, std::function<void(const QByteArray& response)> callback) {
+void AntennaController::_sendCommand(const QString& apiAddress, const QByteArray& bytes, std::function<void(const QByteArray& response)> callback) {
     if (_isBusy) {
         qCDebug(AntennaControllerLog) << "Sending command request failed. Waiting for response.";
         return;
@@ -328,7 +380,7 @@ void AntennaController::_sendCommand(const QByteArray& bytes, std::function<void
     _isBusy = true;
     emit isBusyChanged();
 
-    QNetworkRequest request = _createRequest("api/plugins/command");
+    QNetworkRequest request = _createRequest(apiAddress);
     QNetworkReply *reply = m_networkManager.post(request, bytes);
     _connectReply(reply, callback);
 }
@@ -342,7 +394,7 @@ void AntennaController::_getDeviceSettings(std::function<void(const QByteArray& 
     _isBusy = true;
     emit isBusyChanged();
 
-    QNetworkRequest request = _createRequest("api/getDeviceSetting");
+    QNetworkRequest request = _createRequest("api/v1/device/config");
     QNetworkReply* reply = m_networkManager.get(request);
     _connectReply(reply, callback);
 }
@@ -356,7 +408,7 @@ QNetworkRequest AntennaController::_createRequest(const QString& apiAddress) {
 
     QNetworkRequest request(url);
     request.setTransferTimeout(_requestTimeout);
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     request.setRawHeader("Authorization", "Basic " + concatenated.toUtf8().toBase64());
 
     return request;
@@ -398,28 +450,51 @@ bool AntennaController::_isValidIP(const QString &ipString) {
 }
 
 void AntennaController::_onSettingRequestGetAntennaID(const QByteArray& bytes) {
-    QString stringResponse(bytes);
-    QStringList lines = stringResponse.split('\n');
-    qCDebug(AntennaControllerLog) << "Succesfully received device setting. Lines:" << lines.count();
-    if (lines.count() < 10) {
-        qCDebug(AntennaControllerLog) << "Error: get device setings response is expected to have at least 10 lines.";
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &err);
+
+    if (err.error != QJsonParseError::NoError) {
+        qCDebug(AntennaControllerLog) << "Error: failed to parse device config JSON:" << err.errorString();
         return;
     }
 
-    bool ok = false;
-    quint32 antennaFlag = lines[9].toInt(&ok);
-    if (ok) {
-        if (antennaFlag == 0) {
-            _currentAntenna = 0;
-            emit currentAntennaChanged();
-        } else if (antennaFlag == 1) {
-            _currentAntenna = 1;
-            emit currentAntennaChanged();
-        } else {
-            qCDebug(AntennaControllerLog) << "Error: unexpected antenna flag state:" << antennaFlag;
-        }
+    if (!doc.isObject()) {
+        qCDebug(AntennaControllerLog) << "Error: device config response is not a JSON object.";
+        return;
     }
-    else {
-        qCDebug(AntennaControllerLog) << "Error: failed to check antenna flag.";
+
+    const QJsonObject root = doc.object();
+
+    if (!root.value("ok").toBool(false)) {
+        qCDebug(AntennaControllerLog)
+            << "Error: device config request was not successful."
+            << "request_id:" << root.value("request_id").toString();
+        return;
+    }
+
+    const QJsonObject data = root.value("data").toObject();
+    if (data.isEmpty()) {
+        qCDebug(AntennaControllerLog) << "Error: device config response has no 'data' object.";
+        return;
+    }
+
+    const QJsonValue voltageValue = data.value("voltage_5v");
+    if (!voltageValue.isBool()) {
+        qCDebug(AntennaControllerLog)
+        << "Error: 'voltage_5v' is missing or not a boolean."
+        << "actual type:" << voltageValue.type();
+        return;
+    }
+
+    const quint32 antennaIndex = voltageValue.toBool() ? 1u : 0u;
+
+    qCDebug(AntennaControllerLog)
+        << "Successfully received device config. voltage_5v ="
+        << voltageValue.toBool()
+        << "-> antenna index =" << antennaIndex;
+
+    if (_currentAntenna != antennaIndex) {
+        _currentAntenna = antennaIndex;
+        emit currentAntennaChanged();
     }
 }

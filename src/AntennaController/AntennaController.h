@@ -61,7 +61,7 @@ private:
 
     void _saveSettings        ();
     void _loadSettings        ();
-    void _sendCommand         (const QByteArray& bytes, std::function<void(const QByteArray& response)> callback = nullptr);
+    void _sendCommand         (const QString& apiAddress, const QByteArray& bytes, std::function<void(const QByteArray& response)> callback = nullptr);
     void _getDeviceSettings   (std::function<void(const QByteArray& response)> callback);
     void _connectReply        (QNetworkReply* reply, std::function<void(const QByteArray& response)> callback = nullptr);
     bool _isValidIP           (const QString &ipString);

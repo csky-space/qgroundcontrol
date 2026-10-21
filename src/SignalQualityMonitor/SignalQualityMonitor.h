@@ -73,12 +73,16 @@ public:
     Q_PROPERTY(QStringList     dataKeys        READ dataKeys        NOTIFY dataKeysChanged)
     Q_PROPERTY(QStringList     dataValues      READ dataValues      NOTIFY dataValuesChanged)
     Q_PROPERTY(quint16         port            READ port            NOTIFY portChanged)
+    Q_PROPERTY(bool            hasDistance     READ hasDistance     NOTIFY distanceChanged)
+    Q_PROPERTY(float           distance        READ distance        NOTIFY distanceChanged)
 
     int          status       () const;
     QVariantList signalsModel () const;
     QStringList  dataKeys     () const;
     QStringList  dataValues   () const;
     quint16      port         () const;
+    bool         hasDistance  () const;
+    float        distance     () const;
 
     Q_INVOKABLE void setPort(quint16 newPort);
 
@@ -91,6 +95,8 @@ private:
     QStringList         _dataKeys;
     QStringList         _dataValues;
     quint16             _port = 9000;
+    bool                _hasDistance = false;
+    float               _distance    = 0.0f;
 
     void _saveSettings();
     void _loadSettings();
@@ -111,6 +117,7 @@ signals:
     void dataKeysChanged();
     void dataValuesChanged();
     void portChanged();
+    void distanceChanged();
 };
 
 #endif // C_SIGNAL_QUALITY_MONITOR_H

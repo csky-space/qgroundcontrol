@@ -97,6 +97,31 @@ Item {
                 }
             }
         }
+
+        RowLayout {
+            visible: signalQualityMonitor ? signalQualityMonitor.hasDistance : false
+
+            RowLayout {
+                spacing: 2
+
+                QGCColoredImage {
+                    source:             "/qmlimages/Home.svg"
+                    color:              qgcPal.text
+                    width:              ScreenTools.defaultFontPixelHeight * 1.5
+                    height:             width
+                    sourceSize.height:  height
+                    fillMode:           Image.PreserveAspectFit
+                }
+
+                QGCLabel {
+                    font.pointSize: ScreenTools.mediumFontPointSize * 0.8
+                    text:           signalQualityMonitor
+                                        ? signalQualityMonitor.distance.toFixed(1) + "m"
+                                        : ""
+                    color:          qgcPal.text
+                }
+            }
+        }
     }
 
     MouseArea {

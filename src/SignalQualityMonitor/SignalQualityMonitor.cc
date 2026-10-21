@@ -103,6 +103,14 @@ quint16 SignalQualityMonitor::port() const {
     return _port;
 }
 
+bool SignalQualityMonitor::hasDistance() const {
+    return _hasDistance;
+}
+
+float SignalQualityMonitor::distance() const {
+    return _distance;
+}
+
 void SignalQualityMonitor::setPort(quint16 newPort) {
     if (_port == newPort) {
         return;
@@ -172,6 +180,25 @@ void SignalQualityMonitor::_parseMessageJSON(const QByteArray& data) {
     if (_signalsModel.size() < 2) {
         qCDebug(SignalQualityMonitorLog) << "_parseMessageJSON: SignalQualityMonitor is not initialized properly";
         return;
+    }
+
+
+    const bool  hasDistance = rootObject.contains("distance_m");
+    float distance    = 0.0f;
+
+    if (hasDistance) {
+        bool ok = true;
+        distance = rootObject.value("distance_m").toString().toFloat(&ok);
+        if (!ok) {
+            qCDebug(SignalQualityMonitorLog) << "_parseMessageJSON: failed to parse 'm_distance'";
+            distance = 0.0f;
+        }
+    }
+
+    if ((hasDistance != _hasDistance) || (qAbs(distance - _distance) > 0.001f)) {
+        _hasDistance = hasDistance;
+        _distance    = distance;
+        emit distanceChanged();
     }
 
 

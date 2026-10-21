@@ -23,7 +23,7 @@ import QGroundControl.Controllers   1.0
 AnalyzePage {
     id:               dataLossPage
     pageComponent:    pageComponent
-    pageDescription:  qsTr("Test mavlink loss.")
+    pageDescription:  qsTr("Test mavlink packet loss.")
     allowPopout:      true
     Layout.fillWidth: true
 
@@ -439,6 +439,168 @@ AnalyzePage {
                     id:      statsContentColumn
                     width:   Math.max(statsFlick.width, messageTable.Layout.preferredWidth)
                     spacing: ScreenTools.defaultFontPixelHeight * 0.25
+
+                    // ---------- Test history list ----------
+                    ColumnLayout {
+                        id:                 historyTable
+                        Layout.fillWidth:   true
+                        spacing:            0
+
+                        readonly property real colIdx:      ScreenTools.defaultFontPixelWidth *  6
+                        readonly property real colDur:      ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real colSent:     ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real colRecv:     ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real colLost:     ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real colLossPct:  ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real rowHeight:   ScreenTools.defaultFontPixelHeight * 1.5
+                        readonly property real cellPadding: ScreenTools.defaultFontPixelWidth  * 0.5
+
+                        QGCLabel {
+                            Layout.fillWidth:    true
+                            Layout.bottomMargin: ScreenTools.defaultFontPixelHeight * 0.5
+                            text:                qsTr("Test history:")
+                            font.bold:           true
+                        }
+
+                        // Шапка
+                        Rectangle {
+                            Layout.fillWidth:       true
+                            Layout.preferredHeight: historyTable.rowHeight
+                            color:                  qgcPal.buttonHighlight
+                            border.color:           qgcPal.text
+                            border.width:           1
+
+                            RowLayout {
+                                anchors.fill:        parent
+                                anchors.leftMargin:  historyTable.cellPadding
+                                anchors.rightMargin: historyTable.cellPadding
+                                spacing:             historyTable.cellPadding
+
+                                QGCLabel { Layout.preferredWidth: historyTable.colIdx;     text: qsTr("#");         font.bold: true; color: qgcPal.buttonHighlightText }
+                                QGCLabel { Layout.preferredWidth: historyTable.colDur;     text: qsTr("Duration");  font.bold: true; color: qgcPal.buttonHighlightText; horizontalAlignment: Text.AlignRight }
+                                QGCLabel { Layout.preferredWidth: historyTable.colSent;    text: qsTr("Sent");      font.bold: true; color: qgcPal.buttonHighlightText; horizontalAlignment: Text.AlignRight }
+                                QGCLabel { Layout.preferredWidth: historyTable.colRecv;    text: qsTr("Received");  font.bold: true; color: qgcPal.buttonHighlightText; horizontalAlignment: Text.AlignRight }
+                                QGCLabel { Layout.preferredWidth: historyTable.colLost;    text: qsTr("Seq lost");  font.bold: true; color: qgcPal.buttonHighlightText; horizontalAlignment: Text.AlignRight }
+                                QGCLabel { Layout.preferredWidth: historyTable.colLossPct; text: qsTr("Loss %");    font.bold: true; color: qgcPal.buttonHighlightText; horizontalAlignment: Text.AlignRight }
+                            }
+                        }
+
+                        // Строки истории
+                        Repeater {
+                            model: QGroundControl.dataLossTester.testHistory
+
+                            delegate: Rectangle {
+                                id:     historyRow
+                                Layout.fillWidth:       true
+                                Layout.preferredHeight: historyTable.rowHeight
+                                border.color:           qgcPal.text
+                                border.width:           1
+
+                                readonly property bool isActive: modelData === QGroundControl.dataLossTester.activeTest
+
+                                color: isActive
+                                       ? qgcPal.buttonHighlight
+                                       : ((index % 2 === 0) ? qgcPal.window : qgcPal.windowShade)
+
+                                readonly property color textColor: isActive
+                                                                   ? qgcPal.buttonHighlightText
+                                                                   : qgcPal.text
+
+                                RowLayout {
+                                    anchors.fill:        parent
+                                    anchors.leftMargin:  historyTable.cellPadding
+                                    anchors.rightMargin: historyTable.cellPadding
+                                    spacing:             historyTable.cellPadding
+
+                                    QGCLabel {
+                                        Layout.preferredWidth: historyTable.colIdx
+                                        text:                  "#" + (index + 1)
+                                        color:                 historyRow.textColor
+                                        font.bold:             historyRow.isActive
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: historyTable.colDur
+                                        text:                  modelData.elapsedSeconds.toFixed(1) + " s"
+                                        color:                 historyRow.textColor
+                                        horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: historyTable.colSent
+                                        text:                  modelData.packetsSent
+                                        color:                 historyRow.textColor
+                                        horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: historyTable.colRecv
+                                        text:                  modelData.packetsReceived
+                                        color:                 historyRow.textColor
+                                        horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: historyTable.colLost
+                                        text:                  modelData.packetsLostBySequence
+                                        color:                 modelData.packetsLostBySequence > 0
+                                                               ? qgcPal.colorOrange
+                                                               : historyRow.textColor
+                                        horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
+                                        Layout.preferredWidth: historyTable.colLossPct
+                                        text: {
+                                            const sent = modelData.packetsSent
+                                            if (sent <= 0) return "0.00 %"
+                                            return (100.0 * modelData.packetsLostBySequence / sent).toFixed(2) + " %"
+                                        }
+                                        color:               historyRow.textColor
+                                        horizontalAlignment: Text.AlignRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    // Переключение запрещено во время теста
+                                    enabled:      !QGroundControl.dataLossTester.connected
+                                    cursorShape:  enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked:    QGroundControl.dataLossTester.setActiveTest(modelData)
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing:          ScreenTools.defaultFontPixelWidth
+                            Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
+
+                            QGCLabel {
+                                Layout.fillWidth: true
+                                text:             ""
+                                font.bold:        true
+                            }
+
+                            QGCButton {
+                                text: qsTr("Delete selected")
+                                enabled: !QGroundControl.dataLossTester.connected
+                                         && QGroundControl.dataLossTester.testHistory.length > 0
+                                onClicked: QGroundControl.dataLossTester.removeTestRecord(
+                                               QGroundControl.dataLossTester.activeTest)
+                            }
+
+                            QGCButton {
+                                text: qsTr("Clear history")
+                                enabled: !QGroundControl.dataLossTester.connected
+                                         && QGroundControl.dataLossTester.testHistory.length > 0
+                                onClicked: QGroundControl.dataLossTester.clearTestHistory()
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth:       true
+                            Layout.preferredHeight: 1
+                            Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
+                            Layout.bottomMargin:    ScreenTools.defaultFontPixelHeight * 0.5
+                            color:                  qgcPal.text
+                        }
+                    }
 
                     QGCLabel {
                         Layout.fillWidth: true
