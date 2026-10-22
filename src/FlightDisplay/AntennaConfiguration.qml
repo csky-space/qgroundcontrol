@@ -430,7 +430,7 @@ ToolStripAction {
                 spacing:          8
 
                 QGCButton {
-                    text:      "Antenna ВК"
+                    text:      "Antenna Х"
                     enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 0 : false
                     onClicked: {
@@ -441,7 +441,7 @@ ToolStripAction {
                 }
 
                 QGCButton {
-                    text:      "Antenna Х"
+                    text:      "Antenna ВК"
                     enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
                     primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 1 : false
                     onClicked: {

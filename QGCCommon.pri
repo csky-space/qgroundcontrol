@@ -188,6 +188,7 @@ exists ($$PWD/.git) {
     contains(GIT_DESCRIBE, ^csky-v[0-9]+.[0-9]+.[0-9]+.*) {
         APP_VERSION_STR = $${GIT_DESCRIBE}
         VERSION         = $$replace(GIT_DESCRIBE, "csky-v", "")
+        VERSION         = $$section(VERSION, "-rc", 0, 0)   # <-- strip -rcN
         VERSION         = $$replace(VERSION, "-", ".")
         VERSION         = $$section(VERSION, ".", 0, 3)
     }
