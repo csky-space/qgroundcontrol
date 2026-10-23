@@ -183,14 +183,14 @@ void SignalQualityMonitor::_parseMessageJSON(const QByteArray& data) {
     }
 
 
-    const bool  hasDistance = rootObject.contains("distance_m");
-    float distance    = 0.0f;
+    const bool hasDistance = rootObject.contains("Dist");
+    float distance = 0.0f;
 
     if (hasDistance) {
         bool ok = true;
-        distance = rootObject.value("distance_m").toString().toFloat(&ok);
+        distance = rootObject.value("Dist").toString().toFloat(&ok);
         if (!ok) {
-            qCDebug(SignalQualityMonitorLog) << "_parseMessageJSON: failed to parse 'm_distance'";
+            qCDebug(SignalQualityMonitorLog) << "_parseMessageJSON: failed to parse 'Dist'";
             distance = 0.0f;
         }
     }
