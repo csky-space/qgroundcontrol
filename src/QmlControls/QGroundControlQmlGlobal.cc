@@ -74,6 +74,7 @@ void QGroundControlQmlGlobal::setToolbox(QGCToolbox* toolbox)
     _videoManager           = toolbox->videoManager();
     _signalQualityMonitor   = toolbox->signalQualityMonitor();
     _antennaController      = toolbox->antennaController();
+    _cameraTester           = toolbox->cameraTester();
     _dataLossTester         = toolbox->dataLossTester();
     _mavlinkLogManager      = toolbox->mavlinkLogManager();
     _corePlugin             = toolbox->corePlugin();

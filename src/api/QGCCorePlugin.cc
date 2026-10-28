@@ -193,6 +193,7 @@ QVariantList& QGCCorePlugin::analyzePages()
 #endif
         _p->analyzeList.append(QVariant::fromValue(new QmlComponentInfo(tr("Vibration"),        QUrl::fromUserInput("qrc:/qml/VibrationPage.qml"),          QUrl::fromUserInput("qrc:/qmlimages/VibrationPageIcon"))));
         _p->analyzeList.append(QVariant::fromValue(new QmlComponentInfo(tr("Data Loss Tester"), QUrl::fromUserInput("qrc:/qml/DataLossPage.qml"),           QUrl::fromUserInput("qrc:/qmlimages/DataLossPageIcon"))));
+        _p->analyzeList.append(QVariant::fromValue(new QmlComponentInfo(tr("Camera Tester"),    QUrl::fromUserInput("qrc:/qml/CameraTesterPage.qml"),       QUrl::fromUserInput("qrc:/qmlimages/CameraTesterPageIcon"))));
     }
     return _p->analyzeList;
 }

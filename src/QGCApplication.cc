@@ -110,6 +110,7 @@
 #include "GimbalController.h"
 #include "ServoController/ServoController.h"
 #include "AntennaController/AntennaController.h"
+#include "CameraTester/CameraTester.h"
 #include "DataLossTester/DataLossTester.h"
 #include "DropController/DropController.h"
 
@@ -485,6 +486,7 @@ void QGCApplication::_initCommon()
     qmlRegisterUncreatableType<VibrationController> (kQGroundControl,                       1, 0, "VibrationController",        kRefOnly);
     qmlRegisterUncreatableType<ServoController>     (kQGroundControl,                       1, 0, "ServoController",            kRefOnly);
     qmlRegisterUncreatableType<AntennaController>   (kQGroundControl,                       1, 0, "AntennaController",          kRefOnly);
+    qmlRegisterUncreatableType<CameraTester>        (kQGroundControl,                       1, 0, "CameraTester",             kRefOnly);
     qmlRegisterUncreatableType<DataLossTester>      (kQGroundControl,                       1, 0, "DataLossTester",             kRefOnly);
     qmlRegisterUncreatableType<DropController>      (kQGroundControl,                       1, 0, "DropController",             kRefOnly);
     qmlRegisterUncreatableType<Servo>               (kQGroundControl,                       1, 0, "Servo",                      kRefOnly);

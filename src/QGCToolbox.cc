@@ -27,6 +27,7 @@
 #include "VideoManager.h"
 #include "SignalQualityMonitor/SignalQualityMonitor.h"
 #include "AntennaController/AntennaController.h"
+#include "CameraTester/CameraTester.h"
 #include "DataLossTester/DataLossTester.h"
 #include "MAVLinkLogManager.h"
 #include "QGCCorePlugin.h"
@@ -76,6 +77,7 @@ QGCToolbox::QGCToolbox(QGCApplication* app)
     _videoManager           = new VideoManager              (app, this);
     _signalQualityMonitor   = new SignalQualityMonitor      (app, this);
     _antennaController      = new AntennaController         (app, this);
+    _cameraTester           = new CameraTester              (app, this);
     _dataLossTester         = new DataLossTester            (app, this);
     _mavlinkLogManager      = new MAVLinkLogManager         (app, this);
     _adsbVehicleManager     = new ADSBVehicleManager        (app, this);
@@ -118,6 +120,7 @@ void QGCToolbox::setChildToolboxes(void)
     _videoManager->setToolbox(this);
     _signalQualityMonitor->setToolbox(this);
     _antennaController->setToolbox(this);
+    _cameraTester->setToolbox(this);
     _dataLossTester->setToolbox(this);
     _mavlinkLogManager->setToolbox(this);
     _adsbVehicleManager->setToolbox(this);

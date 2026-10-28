@@ -675,6 +675,7 @@ HEADERS += \
     src/Vibration/VibrationController.h \
     src/ServoController/ServoController.h \
     src/AntennaController/AntennaController.h \
+    src/CameraTester/CameraTester.h \
     src/DataLossTester/DataLossTester.h \
     src/DataLossTester/DataLossTransport.h \
     src/DataLossTester/MessageStats.h \
@@ -950,6 +951,7 @@ SOURCES += \
     src/Vibration/VibrationController.cc \
     src/ServoController/ServoController.cc \
     src/AntennaController/AntennaController.cc \
+    src/CameraTester/CameraTester.cc \
     src/DataLossTester/DataLossTester.cc \
     src/DataLossTester/DataLossTransport.cc \
     src/DataLossTester/MessageStats.cc \

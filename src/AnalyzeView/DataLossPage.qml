@@ -639,10 +639,12 @@ AnalyzePage {
                             text: qsTr("lost by sequence:")
                         }
                         QGCLabel {
-                            text:  QGroundControl.dataLossTester.activeTest.packetsLostBySequence + "  (" + statsContentColumn.pct(QGroundControl.dataLossTester.activeTest.packetsLostBySequence) + " %)"
-                            color: QGroundControl.dataLossTester.activeTest.packetsLostBySequence > 0
-                                   ? qgcPal.colorOrange
-                                   : qgcPal.text
+                            text:   QGroundControl.dataLossTester.activeTest.packetsLostBySequence + "  (" + statsContentColumn.pct(QGroundControl.dataLossTester.activeTest.packetsLostBySequence) + " %)"
+                            color:  (QGroundControl.dataLossTester.activeTest.packetsLostBySequence / QGroundControl.dataLossTester.activeTest.packetsSent) >= 0.02
+                                        ? qgcPal.colorRed
+                                        : QGroundControl.dataLossTester.activeTest.packetsLostBySequence > 0
+                                            ? qgcPal.colorOrange
+                                            : qgcPal.text
                         }
 
                         QGCLabel {
@@ -651,8 +653,8 @@ AnalyzePage {
                         QGCLabel {
                             text:  QGroundControl.dataLossTester.activeTest.waitTimeouts + "  (" + statsContentColumn.pct(QGroundControl.dataLossTester.activeTest.waitTimeouts) + " %)"
                             color: QGroundControl.dataLossTester.activeTest.waitTimeouts > 0
-                                   ? qgcPal.colorOrange
-                                   : qgcPal.text
+                                       ? qgcPal.colorOrange
+                                       : qgcPal.text
                         }
 
                         QGCLabel {
@@ -661,8 +663,8 @@ AnalyzePage {
                         QGCLabel {
                             text:  QGroundControl.dataLossTester.activeTest.unexpectedTotal + "  (" + statsContentColumn.pct(QGroundControl.dataLossTester.activeTest.unexpectedTotal) + " %)"
                             color: QGroundControl.dataLossTester.activeTest.unexpectedTotal > 0
-                                   ? qgcPal.colorRed
-                                   : qgcPal.text
+                                    ? qgcPal.colorOrange
+                                    : qgcPal.text
                         }
                     }
 
@@ -785,17 +787,11 @@ AnalyzePage {
                                 QGCLabel {
                                     Layout.preferredWidth: speedTable.colDirection
                                     text:                  qsTr("Received")
-                                    color:                 statsContentColumn.pct(QGroundControl.dataLossTester.activeTest.packetsReceived) >= 99.0
-                                                           ? qgcPal.colorGreen
-                                                           : qgcPal.text
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: speedTable.colPackets
                                     text:                  QGroundControl.dataLossTester.activeTest.packetsReceived
                                     horizontalAlignment:   Text.AlignRight
-                                    color:                 statsContentColumn.pct(QGroundControl.dataLossTester.activeTest.packetsReceived) >= 99.0
-                                                           ? qgcPal.colorGreen
-                                                           : qgcPal.text
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: speedTable.colPacketsRate;
@@ -981,7 +977,7 @@ AnalyzePage {
                                         Layout.preferredWidth: messageTable.colMessage
                                         text:                  modelData.name
                                         elide:                 Text.ElideRight
-                                        color:                 (modelData.seqLost + modelData.timeouts) > 0 ? qgcPal.colorRed : qgcPal.text
+                                        color:                 (modelData.seqLost + modelData.timeouts) > 0 ? qgcPal.colorOrange : qgcPal.text
                                     }
                                     QGCLabel {
                                         Layout.preferredWidth: messageTable.colSent;
@@ -992,13 +988,12 @@ AnalyzePage {
                                         Layout.preferredWidth: messageTable.colReceived
                                         text:                  modelData.received
                                         horizontalAlignment:   Text.AlignRight
-                                        color:                 (modelData.sent > 0 && modelData.received === modelData.sent) ? qgcPal.colorGreen : qgcPal.text
                                     }
                                     QGCLabel {
                                         Layout.preferredWidth: messageTable.colUnexpected
                                         text:                  modelData.unexpected
                                         horizontalAlignment:   Text.AlignRight
-                                        color:                 modelData.unexpected > 0 ? qgcPal.colorRed : qgcPal.text
+                                        color:                 modelData.unexpected > 0 ? qgcPal.colorOrange : qgcPal.text
                                     }
                                     QGCLabel {
                                         Layout.preferredWidth: messageTable.colSeqLost
@@ -1010,7 +1005,7 @@ AnalyzePage {
                                         Layout.preferredWidth: messageTable.coltimeouts
                                         text:                  modelData.timeouts
                                         horizontalAlignment:   Text.AlignRight
-                                        color:                 modelData.timeouts > 0 ? qgcPal.colorRed : qgcPal.text
+                                        color:                 modelData.timeouts > 0 ? qgcPal.colorOrange : qgcPal.text
                                     }
                                     QGCLabel {
                                         Layout.preferredWidth: messageTable.colRtt
@@ -1031,7 +1026,7 @@ AnalyzePage {
                                         Layout.preferredWidth: messageTable.colMax
                                         text:                  modelData.received > 0 ? modelData.rttMaxMs.toFixed(1) : "-"
                                         horizontalAlignment:   Text.AlignRight
-                                        color:                 modelData.rttMaxMs > modelData.rttP99Ms * 2 ? qgcPal.colorRed : qgcPal.text
+                                        color:                 modelData.rttMaxMs > modelData.rttP99Ms * 2 ? qgcPal.colorOrange : qgcPal.text
                                     }
                                     QGCLabel {
                                         Layout.preferredWidth: messageTable.colP50
@@ -1089,7 +1084,7 @@ AnalyzePage {
                                     text:                  QGroundControl.dataLossTester.activeTest.unexpectedTotal
                                     horizontalAlignment:   Text.AlignRight
                                     font.bold:             true
-                                    color:                 QGroundControl.dataLossTester.activeTest.unexpectedTotal > 0 ? qgcPal.colorRed : qgcPal.text
+                                    color:                 QGroundControl.dataLossTester.activeTest.unexpectedTotal > 0 ? qgcPal.colorOrange : qgcPal.text
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colSeqLost
@@ -1103,7 +1098,7 @@ AnalyzePage {
                                     text:                  QGroundControl.dataLossTester.activeTest.waitTimeouts
                                     horizontalAlignment:   Text.AlignRight
                                     font.bold:             true
-                                    color:                 QGroundControl.dataLossTester.activeTest.waitTimeouts > 0 ? qgcPal.colorRed : qgcPal.text
+                                    color:                 QGroundControl.dataLossTester.activeTest.waitTimeouts > 0 ? qgcPal.colorOrange : qgcPal.text
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colRtt;

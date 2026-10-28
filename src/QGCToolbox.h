@@ -31,6 +31,7 @@ class QGCPositionManager;
 class VideoManager;
 class SignalQualityMonitor;
 class AntennaController;
+class CameraTester;
 class DataLossTester;
 class MAVLinkLogManager;
 class QGCCorePlugin;
@@ -73,6 +74,7 @@ public:
     VideoManager*               videoManager            () { return _videoManager; }
     SignalQualityMonitor*       signalQualityMonitor    () { return _signalQualityMonitor; }
     AntennaController*          antennaController       () { return _antennaController; }
+    CameraTester*               cameraTester            () { return _cameraTester; }
     DataLossTester*             dataLossTester          () { return _dataLossTester; }
     MAVLinkLogManager*          mavlinkLogManager       () { return _mavlinkLogManager; }
     QGCCorePlugin*              corePlugin              () { return _corePlugin; }
@@ -118,6 +120,7 @@ private:
     VideoManager*               _videoManager           = nullptr;
     SignalQualityMonitor*       _signalQualityMonitor   = nullptr;
     AntennaController*          _antennaController      = nullptr;
+    CameraTester*               _cameraTester           = nullptr;
     DataLossTester*             _dataLossTester         = nullptr;
     MAVLinkLogManager*          _mavlinkLogManager      = nullptr;
     QGCCorePlugin*              _corePlugin             = nullptr;

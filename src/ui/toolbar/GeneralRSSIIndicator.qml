@@ -116,7 +116,7 @@ Item {
                 QGCLabel {
                     font.pointSize: ScreenTools.mediumFontPointSize * 0.8
                     text:           signalQualityMonitor
-                                        ? signalQualityMonitor.distance.toFixed(1) + "m"
+                                        ? signalQualityMonitor.distance.toFixed(0) + "m"
                                         : ""
                     color:          qgcPal.text
                 }

@@ -210,6 +210,7 @@
         <file alias="VehicleUpsideDownRotate.png">src/AutoPilotPlugins/PX4/Images/VehicleUpsideDownRotate.png</file>
         <file alias="VibrationPageIcon">src/AnalyzeView/VibrationPageIcon.png</file>
         <file alias="DataLossPageIcon">src/AnalyzeView/DataLossPageIcon.svg</file>
+        <file alias="CameraTesterPageIcon">resources/gimbal/payload.svg</file>
         <file alias="drop.svg">resources/drop/drop.svg</file>
         <file alias="crosshairIcon.svg">resources/crosshair/crosshairIcon.svg</file>
         <file alias="crosshairIconActive.svg">resources/crosshair/crosshairIconActive.svg</file>
