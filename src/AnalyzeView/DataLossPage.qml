@@ -551,7 +551,9 @@ AnalyzePage {
                                             if (sent <= 0) return "0.00 %"
                                             return (100.0 * modelData.packetsLostBySequence / sent).toFixed(2) + " %"
                                         }
-                                        color:               historyRow.textColor
+                                        color:                 modelData.packetsLostBySequence > 0
+                                                               ? qgcPal.colorOrange
+                                                               : historyRow.textColor
                                         horizontalAlignment: Text.AlignRight
                                     }
                                 }
@@ -571,10 +573,27 @@ AnalyzePage {
                             spacing:          ScreenTools.defaultFontPixelWidth
                             Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
 
-                            QGCLabel {
+                            QGCButton {
+                                text: qsTr("Save Selected log")
+                                enabled: !QGroundControl.dataLossTester.connected
+                                         && QGroundControl.dataLossTester.activeTest
+                                         && QGroundControl.dataLossTester.activeTest.logEntryCount > 0
+                                onClicked: saveLogFileDialog.open()
+
+                                FileDialog {
+                                    id: saveLogFileDialog
+                                    title: qsTr("Save test log as CSV")
+                                    selectExisting: false
+                                    nameFilters: [ qsTr("CSV files (*.csv)"), qsTr("All files (*)") ]
+                                    folder: QGroundControl.dataLossTester.defaultLogFolder()
+                                    onAccepted: {
+                                        QGroundControl.dataLossTester.saveActiveLogToFile(fileUrl)
+                                    }
+                                }
+                            }
+
+                            Item {
                                 Layout.fillWidth: true
-                                text:             ""
-                                font.bold:        true
                             }
 
                             QGCButton {
@@ -837,6 +856,7 @@ AnalyzePage {
                         readonly property real colSent:        ScreenTools.defaultFontPixelWidth *  7
                         readonly property real colReceived:    ScreenTools.defaultFontPixelWidth *  8
                         readonly property real colUnexpected:  ScreenTools.defaultFontPixelWidth * 10
+                        readonly property real colHashErrors:  ScreenTools.defaultFontPixelWidth * 10
                         readonly property real colSeqLost:     ScreenTools.defaultFontPixelWidth *  8
                         readonly property real coltimeouts:    ScreenTools.defaultFontPixelWidth * 10
                         readonly property real colRtt:         ScreenTools.defaultFontPixelWidth *  8
@@ -886,6 +906,13 @@ AnalyzePage {
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colUnexpected;
                                     text:                  qsTr("Unexpected");
+                                    font.bold:             true;
+                                    horizontalAlignment:   Text.AlignRight;
+                                    color:                 qgcPal.buttonHighlightText
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colHashErrors;
+                                    text:                  qsTr("Hash Errors");
                                     font.bold:             true;
                                     horizontalAlignment:   Text.AlignRight;
                                     color:                 qgcPal.buttonHighlightText
@@ -996,6 +1023,11 @@ AnalyzePage {
                                         color:                 modelData.unexpected > 0 ? qgcPal.colorOrange : qgcPal.text
                                     }
                                     QGCLabel {
+                                        Layout.preferredWidth: messageTable.colHashErrors
+                                        text:                  modelData.hashMismatch
+                                        horizontalAlignment:   Text.AlignRight
+                                    }
+                                    QGCLabel {
                                         Layout.preferredWidth: messageTable.colSeqLost
                                         text:                  modelData.seqLost
                                         horizontalAlignment:   Text.AlignRight
@@ -1085,6 +1117,12 @@ AnalyzePage {
                                     horizontalAlignment:   Text.AlignRight
                                     font.bold:             true
                                     color:                 QGroundControl.dataLossTester.activeTest.unexpectedTotal > 0 ? qgcPal.colorOrange : qgcPal.text
+                                }
+                                QGCLabel {
+                                    Layout.preferredWidth: messageTable.colHashErrors
+                                    text:                  QGroundControl.dataLossTester.activeTest.hashMismatchTotal
+                                    horizontalAlignment:   Text.AlignRight
+                                    font.bold:             true
                                 }
                                 QGCLabel {
                                     Layout.preferredWidth: messageTable.colSeqLost

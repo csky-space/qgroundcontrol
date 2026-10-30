@@ -54,6 +54,12 @@
     "default":     true
 },
 {
+    "name":             "showPhotoVideoControl",
+    "shortDesc": "Show photo and video control on main screen",
+    "type":             "bool",
+    "default":     false
+},
+{
     "name":             "keepMapCenteredOnVehicle",
     "shortDesc": "Keep map centered on vehicle",
     "type":             "bool",

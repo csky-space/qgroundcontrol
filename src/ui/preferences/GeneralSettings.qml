@@ -197,6 +197,14 @@ Rectangle {
                             }
 
                             FactCheckBox {
+                                text:       qsTr("Show photo and video control")
+                                visible:    _showPhotoVideoControl.visible
+                                fact:       _showPhotoVideoControl
+
+                                property Fact _showPhotoVideoControl: QGroundControl.settingsManager.flyViewSettings.showPhotoVideoControl
+                            }
+
+                            FactCheckBox {
                                 text:       qsTr("Show simple camera controls (DIGICAM_CONTROL)")
                                 visible:    _showDumbCameraControl.visible
                                 fact:       _showDumbCameraControl

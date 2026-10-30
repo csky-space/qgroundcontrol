@@ -1,5 +1,10 @@
 #include "TestRecord.h"
 
+#include <QFile>
+#include <QTextStream>
+#include <QDateTime>
+#include <QStringList>
+
 TestRecord::TestRecord(QObject* parent)
     : QObject(parent) {}
 
@@ -52,6 +57,14 @@ quint32 TestRecord::unexpectedTotal() const {
     return total;
 }
 
+quint32 TestRecord::hashMismatchTotal() const {
+    quint32 total = 0;
+    for (auto* s : _ordered) {
+        total += s->hashMismatch();
+    }
+    return total;
+}
+
 double TestRecord::packetsSentPerSec() const {
     if (_speedHistory.size() < 2) return 0.0;
     const SpeedSample& a = _speedHistory.first();
@@ -84,6 +97,10 @@ double TestRecord::bytesReceivedPerSec() const {
     return dt > 0.0 ? (b.bytesReceived - a.bytesReceived) / dt : 0.0;
 }
 
+int TestRecord::logEntryCount() const {
+    return _logEntries.size();
+}
+
 MessageStats* TestRecord::getOrCreate(quint32 msgid, const QString& name) {
     auto it = _byId.find(msgid);
     if (it != _byId.end()) {
@@ -94,9 +111,12 @@ MessageStats* TestRecord::getOrCreate(quint32 msgid, const QString& name) {
     }
 
     auto* stats = new MessageStats(msgid, this);
-    if (!name.isEmpty()) stats->setName(name);
+    if (!name.isEmpty()) {
+        stats->setName(name);
+    }
 
     connect(stats, &MessageStats::unexpectedChanged, this,  &TestRecord::unexpectedTotalChanged);
+    connect(stats, &MessageStats::hashMismatchChanged, this, &TestRecord::hashMismatchTotalChanged);
 
     _byId.insert(msgid, stats);
     _ordered.append(stats);
@@ -201,9 +221,147 @@ void TestRecord::reset() {
     emit packetsLostBySequenceChanged();
     emit elapsedSecondsChanged();
     emit unexpectedTotalChanged();
+    emit hashMismatchTotalChanged();
     emit speedStatsChanged();
 }
 
 void TestRecord::finalizeAll() {
     for (auto* s : _ordered) s->finalizeRttStatistics();
+}
+
+void TestRecord::appendLogEntry(LogEntry entry) {
+    const bool wasEmpty = _logEntries.isEmpty();
+    _logEntries.append(std::move(entry));
+    if (wasEmpty) {
+        emit logEntryCountChanged();
+    }
+}
+
+void TestRecord::clearLog() {
+    if (_logEntries.isEmpty()) return;
+    _logEntries.clear();
+    emit logEntryCountChanged();
+}
+
+void TestRecord::setConfigSnapshot(const QString& transportName,
+                                   const QString& address,
+                                   quint16 port,
+                                   quint32 packetsPerTest,
+                                   quint32 sendInterval,
+                                   quint32 waitInterval) {
+    _transportName  = transportName;
+    _address        = address;
+    _port           = port;
+    _packetsPerTest = packetsPerTest;
+    _sendInterval   = sendInterval;
+    _waitInterval   = waitInterval;
+    _startedAt      = QDateTime::currentDateTime();
+}
+
+// bool TestRecord::saveLogToFile(const QString& filePath) const {
+//     if (filePath.isEmpty()) {
+//         return false;
+//     }
+
+//     QFile file(filePath);
+//     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+//         qCWarning(DataLossTesterLog) << "Cannot open log file:" << filePath << "-" << file.errorString();
+//         return false;
+//     }
+
+//     QTextStream out(&file);
+//     out.setCodec("UTF-8");
+
+//     out << "# DataLossTester log\n";
+//     out << "# Started at: "       << _startedAt.toString(Qt::ISODateWithMs) << "\n";
+//     out << "# Transport: "        << _transportName << ", Address: "
+//         << _address << ":" << _port << "\n";
+//     out << "# Packets per test: " << _packetsPerTest << "\n";
+//     out << "# Send interval: "    << _sendInterval << " ms\n";
+//     out << "# Wait interval: "    << _waitInterval << " ms\n";
+//     out << "# Entries: "          << _logEntries.size() << "\n";
+//     out << "#\n";
+//     out << "# Columns: elapsed_ms\twall_time\tdir\tname\tmsgid\tcmd\tseq\tsize\thash\trtt_ms\tflags\n";
+
+//     for (const LogEntry& e : _logEntries) {
+//         out << e.elapsedMs << '\t';
+//         out << QDateTime::fromMSecsSinceEpoch(e.wallClockMs).toString(Qt::ISODateWithMs) << '\t';
+//         out << (e.isTx ? "TX" : "RX") << '\t';
+//         out << e.name << '\t';
+//         out << e.msgid << '\t';
+//         out << e.commandId << '\t';
+//         out << static_cast<int>(e.seq) << '\t';
+//         out << e.payloadSize << '\t';
+//         out << QStringLiteral("0x%1").arg(e.hash, 16, 16, QChar('0')) << '\t';
+//         out << (e.rttMs >= 0.0 ? QString::number(e.rttMs, 'f', 3) : QString()) << '\t';
+
+//         QStringList flags;
+//         if (e.hashMismatch) flags << QStringLiteral("HASH_MISMATCH");
+//         if (e.unexpected)   flags << QStringLiteral("UNEXPECTED");
+//         out << flags.join(QLatin1Char(','));
+//         out << '\n';
+//     }
+
+//     out.flush();
+//     file.close();
+
+//     return true;
+// }
+
+static QString csvEscape(const QString& field)
+{
+    if (field.contains(QLatin1Char(','))
+        || field.contains(QLatin1Char('"'))
+        || field.contains(QLatin1Char('\n'))
+        || field.contains(QLatin1Char('\r'))) {
+        QString escaped = field;
+        escaped.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+        return QLatin1Char('"') + escaped + QLatin1Char('"');
+    }
+    return field;
+}
+
+bool TestRecord::saveLogToFile(const QString& filePath) const
+{
+    if (filePath.isEmpty()) {
+        return false;
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        qCWarning(DataLossTesterLog) << "Cannot open log file:" << filePath << "-" << file.errorString();
+        return false;
+    }
+
+    QTextStream out(&file);
+    out.setCodec("UTF-8");
+
+    // BOM нужен Excel для корректного определения UTF-8
+    out.setGenerateByteOrderMark(true);
+
+    // ── Шапка ─────────────────────────────────────────────────────
+    out << "wall_time,elapsed_ms,dir,name,msgid,command_id,seq,size,hash,rtt_ms,hash_mismatch,unexpected\n";
+
+    // ── Строки ────────────────────────────────────────────────────
+    for (const LogEntry& e : _logEntries) {
+        out << QDateTime::fromMSecsSinceEpoch(e.wallClockMs).toString(Qt::ISODateWithMs);
+        out << ',' << e.elapsedMs;
+        out << ',' << (e.isTx ? QLatin1String("TX") : QLatin1String("RX"));
+        out << ',' << csvEscape(e.name);
+        out << ',' << e.msgid;
+        out << ',' << e.commandId;
+        out << ',' << static_cast<int>(e.seq);
+        out << ',' << e.payloadSize;
+        out << ',' << QString::number(e.hash, 16).rightJustified(16, QLatin1Char('0'));
+        if (e.rttMs >= 0.0) out << ',' << QString::number(e.rttMs, 'f', 3);
+        else                out << ',';
+        out << ',' << (e.hashMismatch ? 1 : 0);
+        out << ',' << (e.unexpected   ? 1 : 0);
+        out << '\n';
+    }
+
+    out.flush();
+    file.close();
+
+    return true;
 }

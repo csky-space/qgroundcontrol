@@ -45,6 +45,10 @@ quint32 MessageStats::unexpected() const {
     return _unexpected;
 }
 
+quint32 MessageStats::hashMismatch() const {
+    return _hashMismatch;
+}
+
 double MessageStats::rttAvgMs() const {
     return _rttCount ? (_rttSumMs / _rttCount) : 0.0;
 }
@@ -62,7 +66,7 @@ double MessageStats::rttP99Ms() const {
 }
 
 double MessageStats::rttMinMs() const {
-    return _rttMinMs;
+    return _rttCount ? _rttMinMs : 0.0;
 }
 
 double MessageStats::rttMaxMs() const {
@@ -83,18 +87,21 @@ void MessageStats::reset() {
     _seqLost     = 0;
     _timeouts    = 0;
     _unexpected  = 0;
+    _hashMismatch = 0;
     _rttSumMs    = 0.0;
     _rttCount    = 0;
 
     _rttSamples.clear();
     _rttPercentilesValid = false;
-    _rttMinMs = _rttP50Ms = _rttP95Ms = _rttP99Ms = _rttMaxMs = 0.0;
+    _rttP50Ms = _rttP95Ms = _rttP99Ms = _rttMaxMs = 0.0;
+    _rttMinMs = std::numeric_limits<double>::infinity();
 
     emit sentChanged();
     emit receivedChanged();
     emit seqLostChanged();
     emit timeoutsChanged();
     emit unexpectedChanged();
+    emit hashMismatchChanged();
     emit rttAvgMsChanged();
     emit rttPercentilesChanged();
     emit rttMinChanged();
@@ -126,6 +133,11 @@ void MessageStats::incrementUnexpected() {
     emit unexpectedChanged();
 }
 
+void MessageStats::incrementHashMismatch() {
+    _hashMismatch++;
+    emit hashMismatchChanged();
+}
+
 void MessageStats::addRttSample(double ms) {
     _rttSamples.append(ms);
     _rttSumMs += ms;
@@ -150,7 +162,7 @@ void MessageStats::finalizeRttStatistics() {
     }
 
     if (_rttSamples.isEmpty()) {
-        _rttP50Ms = _rttP95Ms = _rttP99Ms = _rttMaxMs = 0.0;
+        _rttP50Ms = _rttP95Ms = _rttP99Ms = _rttMinMs = _rttMaxMs = 0.0;
         _rttPercentilesValid = true;
         emit rttPercentilesChanged();
         return;

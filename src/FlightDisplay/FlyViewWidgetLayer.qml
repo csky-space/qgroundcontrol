@@ -129,13 +129,15 @@ Item {
     }
 
     PhotoVideoControl {
-        id:                     photoVideoControl
-        width:                  _rightPanelWidth
-        visible:                _activeVehicle ? true : false
-
-        anchors.margins:        _toolsMargin
-        anchors.right:          parent.right
-        anchors.top:            vibrationIndicator.bottom
+        id:              photoVideoControl
+        width:           _rightPanelWidth
+        visible:         _activeVehicle && (
+                             !QGroundControl.settingsManager.flyViewSettings.showPhotoVideoControl ||
+                             QGroundControl.settingsManager.flyViewSettings.showPhotoVideoControl.value
+                         )
+        anchors.margins: _toolsMargin
+        anchors.right:   parent.right
+        anchors.top:     vibrationIndicator.bottom
 
         property real rightEdgeCenterInset: visible ? parent.width - x : 0
     }
@@ -229,7 +231,7 @@ Item {
         radius:              4
         color:               "#80202020"
         anchors.top:         instrumentPanel.top
-        anchors.bottom:      photoVideoControl.bottom
+        anchors.bottom:      photoVideoControl.visible ? photoVideoControl.bottom : vibrationIndicator.bottom
         anchors.right:       instrumentPanel.left
         anchors.rightMargin: 6
         visible:             gimbalReady

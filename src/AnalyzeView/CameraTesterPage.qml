@@ -213,6 +213,69 @@ AnalyzePage {
                     RowLayout {
                         Layout.fillWidth: true
                         enabled:          controlsColumn.hasGimbal
+
+                        QGCLabel {
+                            text:                  qsTr("Pitch")
+                            Layout.preferredWidth: 60
+                        }
+
+                        QGCSlider {
+                            id:                pitchSlider
+                            Layout.fillWidth:  true
+                            minimumValue:      -165
+                            maximumValue:       165
+                            stepSize:           1
+
+                            // Управляет синхронизацией value ← телеметрия.
+                            // false = пользователь тащит ИЛИ гимбал ещё «догоняет».
+                            property bool syncEnabled: true
+
+                            Binding on value {
+                                when:  pitchSlider.syncEnabled && controlsColumn.activeGimbal !== null
+                                value: controlsColumn.activeGimbal
+                                       ? controlsColumn.activeGimbal.absolutePitch.rawValue
+                                       : 0
+                            }
+
+                            onPressedChanged: {
+                                if (pressed) {
+                                    syncEnabled = false
+                                    pitchHoldTimer.stop()            // <-- отменяем отложенную синхронизацию
+                                } else {
+                                    if (controlsColumn.activeGimbal) {
+                                        controlsColumn.gimbalCtrl.sendPitchAbsoluteYaw(
+                                            value,
+                                            controlsColumn.activeGimbal.absoluteYaw.rawValue)
+                                    }
+                                    pitchHoldTimer.restart()
+                                }
+                            }
+
+                            Timer {
+                                id:          pitchHoldTimer
+                                interval:    300
+                                repeat:      false
+                                onTriggered: pitchSlider.syncEnabled = true
+                            }
+
+                            // Блокируем только колесо, не мешая нажатию/перетаскиванию
+                            MouseArea {
+                                anchors.fill: parent
+                                onWheel:   wheel.accepted = true
+                                onPressed: mouse.accepted  = false
+                            }
+                        }
+
+                        QGCLabel {
+                            text:                  pitchSlider.value.toFixed(0) + "°"
+                            Layout.preferredWidth: 40
+                            horizontalAlignment:   Text.AlignRight
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled:          controlsColumn.hasGimbal
                         QGCButton {
                             text: qsTr("Yaw -165")
                             Layout.fillWidth: true
@@ -245,6 +308,66 @@ AnalyzePage {
                         }
                     }
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled:          controlsColumn.hasGimbal
+
+                        QGCLabel {
+                            text:                  qsTr("Yaw")
+                            Layout.preferredWidth: 60
+                        }
+
+                        QGCSlider {
+                            id:                yawSlider
+                            Layout.fillWidth:  true
+                            minimumValue:      -165
+                            maximumValue:       165
+                            stepSize:           1
+
+                            property bool syncEnabled: true
+
+                            Binding on value {
+                                when:  yawSlider.syncEnabled && controlsColumn.activeGimbal !== null
+                                value: controlsColumn.activeGimbal
+                                       ? controlsColumn.activeGimbal.absoluteYaw.rawValue
+                                       : 0
+                            }
+
+                            onPressedChanged: {
+                                if (pressed) {
+                                    syncEnabled = false
+                                    yawHoldTimer.stop()              // <-- отменяем отложенную синхронизацию
+                                } else {
+                                    if (controlsColumn.activeGimbal) {
+                                        controlsColumn.gimbalCtrl.sendPitchAbsoluteYaw(
+                                            controlsColumn.activeGimbal.absolutePitch.rawValue,
+                                            value)
+                                    }
+                                    yawHoldTimer.restart()
+                                }
+                            }
+
+                            Timer {
+                                id:          yawHoldTimer
+                                interval:    300
+                                repeat:      false
+                                onTriggered: yawSlider.syncEnabled = true
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onWheel:   wheel.accepted = true
+                                onPressed: mouse.accepted  = false
+                            }
+                        }
+
+                        QGCLabel {
+                            text:                  yawSlider.value.toFixed(0) + "°"
+                            Layout.preferredWidth: 40
+                            horizontalAlignment:   Text.AlignRight
+                        }
+                    }
+
                     QGCButton {
                         text:             controlsColumn.activeGimbal
                                           ? (controlsColumn.activeGimbal.yawLock
@@ -265,6 +388,45 @@ AnalyzePage {
                         text: qsTr("Day/Night")
                         Layout.fillWidth: true
                         onClicked: QGroundControl.videoManager.switchDayNight()
+                    }
+                    RowLayout {
+                        id: zoomControlLayout
+                        enabled: controlsColumn.hasGimbal
+                        property var cameraManager: controlsColumn.activeVehicle ? controlsColumn.activeVehicle.cameraManager : undefined
+                        property var currentCamera: cameraManager ? cameraManager.currentCameraInstance : undefined
+
+                        QGCButton {
+                            text:             "Zoom Out"
+                            Layout.fillWidth: true
+                            enabled:          controlsColumn.hasGimbal
+
+                            onPressed: {
+                                if (zoomControlLayout.currentCamera) {
+                                    zoomControlLayout.currentCamera.setZoomRate(-0.1)
+                                }
+                            }
+                            onReleased: {
+                                if (zoomControlLayout.currentCamera) {
+                                    zoomControlLayout.currentCamera.setZoomRate(0.0)
+                                }
+                            }
+                        }
+                        QGCButton {
+                            text:             "Zoom In"
+                            Layout.fillWidth: true
+                            enabled:          controlsColumn.hasGimbal
+
+                            onPressed: {
+                                if (zoomControlLayout.currentCamera) {
+                                    zoomControlLayout.currentCamera.setZoomRate(0.1)
+                                }
+                            }
+                            onReleased: {
+                                if (zoomControlLayout.currentCamera) {
+                                    zoomControlLayout.currentCamera.setZoomRate(0.0)
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QVector>
 #include <QElapsedTimer>
+#include <QUrl>
 
 #include "QGCToolbox.h"
 
@@ -90,6 +91,8 @@ public:
     Q_INVOKABLE void setActiveTest(TestRecord* record);
     Q_INVOKABLE void removeTestRecord(TestRecord* record);
     Q_INVOKABLE void clearTestHistory();
+    Q_INVOKABLE bool saveActiveLogToFile(const QUrl& fileUrl) const;
+    Q_INVOKABLE QString defaultLogFolder() const;
     Q_INVOKABLE static QString getMessageName(quint32 msgid);
     Q_INVOKABLE static QString getCommandName(quint32 commandId);
 
@@ -169,6 +172,7 @@ private:
         quint8  seq        = 0;
         quint32 statsId    = 0;
         qint64  sentTimeMs = 0;
+        quint64 payloadHash = 0;
     };
     QVector<SentPacket> _sentPackets;
 
@@ -202,6 +206,7 @@ private:
 
     static quint32 _statsKeyFor(quint32 msgid, quint32 commandId);
     static quint32 _extractCommandId(const mavlink_message_t& msg);
+    static quint64 _hashPayload(const mavlink_message_t& msg);
 };
 
 #endif // C_DATA_LOSS_TESTER_H

@@ -12,6 +12,9 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QRandomGenerator>
+#include <QHashFunctions>
+#include <QStandardPaths>
+#include <QUrl>
 
 #include "ScreenToolsController.h"
 #include "QGCToolbox.h"
@@ -636,6 +639,13 @@ void DataLossTester::startTest() {
 }
 void DataLossTester::_beginNewTestRecord() {
     _activeTest = new TestRecord(this);
+
+    const QString transportName = (_transportType == UdpTransport) ? QStringLiteral("UDP") : QStringLiteral("TCP");
+    _activeTest->setConfigSnapshot(
+        transportName, _address, _port,
+        _packetsPerTest, _sendInterval, _waitResponseInterval
+    );
+
     _testHistory.append(_activeTest);
 
     emit activeTestChanged();
@@ -714,6 +724,24 @@ void DataLossTester::clearTestHistory() {
     }
 
     emit testHistoryChanged();
+}
+
+bool DataLossTester::saveActiveLogToFile(const QUrl& fileUrl) const {
+    if (!_activeTest) {
+        qCWarning(DataLossTesterLog) << "saveActiveLogToFile: no active test";
+        return false;
+    }
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile()
+                                               : fileUrl.toString();
+    if (path.isEmpty()) {
+        qCWarning(DataLossTesterLog) << "saveActiveLogToFile: empty path";
+        return false;
+    }
+    return _activeTest->saveLogToFile(path);
+}
+
+QString DataLossTester::defaultLogFolder() const {
+    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
 }
 
 QString DataLossTester::getMessageName(quint32 msgid) {
@@ -837,11 +865,34 @@ void DataLossTester::_sendNextMessage() {
 
     const quint8  sentSeq = msg.seq;
     const quint32 statsId = _statsKeyFor(msg.msgid, info->commandId());
+    const quint64 hash    = _hashPayload(msg);
+    const qint64  nowMs   = QDateTime::currentMSecsSinceEpoch();
+    const qint64  elapsedMs = _testElapsedTimer.isValid() ? _testElapsedTimer.elapsed() : 0;
 
     MessageStats* stats = _activeTest->getOrCreate(statsId, info->name());
     stats->incrementSent();
 
-    _sentPackets.append({ sentSeq, statsId, QDateTime::currentMSecsSinceEpoch() });
+    _sentPackets.append({
+        sentSeq,
+        statsId,
+        QDateTime::currentMSecsSinceEpoch(),
+        _hashPayload(msg)
+    });
+
+    {
+        TestRecord::LogEntry entry;
+        entry.wallClockMs = nowMs;
+        entry.elapsedMs   = elapsedMs;
+        entry.isTx        = true;
+        entry.statsId     = statsId;
+        entry.msgid       = msg.msgid;
+        entry.commandId   = info->commandId();
+        entry.seq         = sentSeq;
+        entry.payloadSize = msg.len;
+        entry.hash        = hash;
+        entry.name        = info->name();
+        _activeTest->appendLogEntry(std::move(entry));
+    }
 
     if (_shouldWaitForResponse) {
         _sendMessagesTimer.stop();
@@ -925,6 +976,9 @@ void DataLossTester::_onReadyRead() {
 
         newMessages++;
 
+        const qint64 nowMs     = QDateTime::currentMSecsSinceEpoch();
+        const qint64 elapsedMs = _testElapsedTimer.isValid() ? _testElapsedTimer.elapsed() : 0;
+
         int found = -1;
         {
             const int logSize = _sentPackets.size();
@@ -947,10 +1001,32 @@ void DataLossTester::_onReadyRead() {
             }
             if (MessageStats* s = _activeTest->find(_sentPackets[found].statsId)) {
                 s->incrementReceived();
-                const qint64 rtt = QDateTime::currentMSecsSinceEpoch() - _sentPackets[found].sentTimeMs;
-                if (rtt >= 0) {
-                    s->addRttSample(double(rtt));
+                const qint64 rtt = nowMs - _sentPackets[found].sentTimeMs;
+                if (rtt >= 0) s->addRttSample(double(rtt));
+
+                const quint64 recvHash = _hashPayload(msg);
+                const bool mismatch    = (recvHash != _sentPackets[found].payloadHash);
+                if (mismatch) {
+                    s->incrementHashMismatch();
+                    qCWarning(DataLossTesterLog)
+                        << "Payload hash mismatch for" << s->name()
+                        << "seq=" << msg.seq;
                 }
+
+                TestRecord::LogEntry entry;
+                entry.wallClockMs  = nowMs;
+                entry.elapsedMs    = elapsedMs;
+                entry.isTx         = false;
+                entry.statsId      = _sentPackets[found].statsId;
+                entry.msgid        = msg.msgid;
+                entry.commandId    = _extractCommandId(msg);
+                entry.seq          = msg.seq;
+                entry.payloadSize  = msg.len;
+                entry.hash         = recvHash;
+                entry.rttMs        = (rtt >= 0) ? double(rtt) : -1.0;
+                entry.hashMismatch = mismatch;
+                entry.name         = s->name();
+                _activeTest->appendLogEntry(std::move(entry));
             }
             _nextExpectedIdx = quint32(found + 1);
         } else {
@@ -959,6 +1035,20 @@ void DataLossTester::_onReadyRead() {
             const QString name    = cmdId != 0 ? getCommandName(cmdId) : getMessageName(msg.msgid);
             MessageStats* s = _activeTest->getOrCreate(statsId, name);
             s->incrementUnexpected();
+
+            TestRecord::LogEntry entry;
+            entry.wallClockMs = nowMs;
+            entry.elapsedMs   = elapsedMs;
+            entry.isTx        = false;
+            entry.statsId     = statsId;
+            entry.msgid       = msg.msgid;
+            entry.commandId   = cmdId;
+            entry.seq         = msg.seq;
+            entry.payloadSize = msg.len;
+            entry.hash        = _hashPayload(msg);
+            entry.unexpected  = true;
+            entry.name        = name;
+            _activeTest->appendLogEntry(std::move(entry));
         }
 
         if (_isWaitingForResponse && msg.seq == _expectedResponseSeq) {
@@ -1124,4 +1214,8 @@ quint32 DataLossTester::_extractCommandId(const mavlink_message_t& msg) {
         return c.command;
     }
     return 0;
+}
+
+quint64 DataLossTester::_hashPayload(const mavlink_message_t& msg) {
+    return static_cast<quint64>(qHashBits(_MAV_PAYLOAD(&msg), size_t(msg.len)));
 }
