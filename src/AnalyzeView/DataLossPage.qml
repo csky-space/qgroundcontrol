@@ -539,9 +539,11 @@ AnalyzePage {
                                     QGCLabel {
                                         Layout.preferredWidth: historyTable.colLost
                                         text:                  modelData.packetsLostBySequence
-                                        color:                 modelData.packetsLostBySequence > 0
-                                                               ? qgcPal.colorOrange
-                                                               : historyRow.textColor
+                                        color: (modelData.packetsLostBySequence / modelData.packetsSent) >= 0.02
+                                                ? qgcPal.colorRed
+                                                : modelData.packetsLostBySequence > 0
+                                                    ? qgcPal.colorOrange
+                                                    : qgcPal.text
                                         horizontalAlignment:   Text.AlignRight
                                     }
                                     QGCLabel {
@@ -551,9 +553,12 @@ AnalyzePage {
                                             if (sent <= 0) return "0.00 %"
                                             return (100.0 * modelData.packetsLostBySequence / sent).toFixed(2) + " %"
                                         }
-                                        color:                 modelData.packetsLostBySequence > 0
-                                                               ? qgcPal.colorOrange
-                                                               : historyRow.textColor
+                                        color: (modelData.packetsLostBySequence / modelData.packetsSent) >= 0.02
+                                                ? qgcPal.colorRed
+                                                : modelData.packetsLostBySequence > 0
+                                                    ? qgcPal.colorOrange
+                                                    : qgcPal.text
+
                                         horizontalAlignment: Text.AlignRight
                                     }
                                 }
