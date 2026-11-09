@@ -62,6 +62,7 @@ signals:
     void activeJoystickNameChanged(const QString& name);
     void availableJoysticksChanged(void);
     void updateAvailableJoysticksSignal();
+    void activeJoystickLost();
 
 private slots:
     void _updateAvailableJoysticks(void);

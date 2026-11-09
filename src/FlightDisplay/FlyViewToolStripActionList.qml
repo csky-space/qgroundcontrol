@@ -89,6 +89,7 @@ ToolStripActionList {
             text:           qsTr("Joystick")
             iconSource:     isSendingRC ? "/qmlimages/gamepadSwitcherActive.svg" : "/qmlimages/gamepadSwitcher.svg"
             fullColorIcon:  true
+            enabled:        activeJoystick ? true : false
             onTriggered:    {
                 if (activeJoystick) {
                     activeJoystick.isSendingRC = !activeJoystick.isSendingRC;

@@ -50,7 +50,8 @@ public:
         AUTO_RTL    = 27,
         TURTLE      = 28,
         RETURN      = 29,
-        CRUISE      = 30
+        CRUISE      = 30,
+        HOVERING    = 31
     };
 
     APMCopterMode(uint32_t mode, bool settable);

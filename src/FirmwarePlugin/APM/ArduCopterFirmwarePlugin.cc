@@ -50,7 +50,8 @@ APMCopterMode::APMCopterMode(uint32_t mode, bool settable) :
         { AUTO_RTL,     "AutoRTL" },
         { TURTLE,       "Turtle" },
         { RETURN,       "Compass Return"},
-        { CRUISE,       "Cruise"}
+        { CRUISE,       "Cruise"},
+        { HOVERING,     "Hovering"}
     });
 }
 
@@ -85,6 +86,7 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(void)
         APMCopterMode(APMCopterMode::TURTLE,        true),
         APMCopterMode(APMCopterMode::RETURN,        true),
         APMCopterMode(APMCopterMode::CRUISE,        true),
+        APMCopterMode(APMCopterMode::HOVERING,      true),
     });
 
     if (!_remapParamNameIntialized) {

@@ -3266,7 +3266,7 @@ void Vehicle::_sendMavCommandWorker(
             emit mavCommandResult(_id, targetCompId, command, MAV_RESULT_FAILED, failureCode);
         }
         if (showError) {
-            qgcApp()->showAppMessage(tr("Unable to send command: %1.").arg(compIdAll ? tr("Internal error - MAV_COMP_ID_ALL not supported") : tr("Waiting on previous response to same command.")));
+            qgcApp()->showAppErrorNotification(tr("Unable to send command: %1.").arg(compIdAll ? tr("Internal error - MAV_COMP_ID_ALL not supported") : tr("Waiting on previous response to same command.")));
         }
 
         return;
@@ -3321,7 +3321,7 @@ void Vehicle::_sendMavCommandFromList(int index)
             emit mavCommandResult(_id, commandEntry.targetCompId, commandEntry.command, MAV_RESULT_FAILED, MavCmdResultFailureNoResponseToCommand);
         }
         if (commandEntry.showError) {
-            qgcApp()->showAppMessage(tr("Vehicle did not respond to command: %1").arg(rawCommandName));
+            qgcApp()->showAppErrorNotification(tr("Vehicle did not respond to command: %1").arg(rawCommandName));
         }
         return;
     }
@@ -3462,16 +3462,16 @@ void Vehicle::_handleCommandAck(mavlink_message_t& message)
                 if (commandEntry.showError) {
                     switch (ack.result) {
                     case MAV_RESULT_TEMPORARILY_REJECTED:
-                        qgcApp()->showAppMessage(tr("%1 command temporarily rejected").arg(rawCommandName));
+                        qgcApp()->showAppErrorNotification(tr("%1 command temporarily rejected").arg(rawCommandName));
                         break;
                     case MAV_RESULT_DENIED:
-                        qgcApp()->showAppMessage(tr("%1 command denied").arg(rawCommandName));
+                        qgcApp()->showAppErrorNotification(tr("%1 command denied").arg(rawCommandName));
                         break;
                     case MAV_RESULT_UNSUPPORTED:
-                        qgcApp()->showAppMessage(tr("%1 command not supported").arg(rawCommandName));
+                        qgcApp()->showAppErrorNotification(tr("%1 command not supported").arg(rawCommandName));
                         break;
                     case MAV_RESULT_FAILED:
-                        qgcApp()->showAppMessage(tr("%1 command failed").arg(rawCommandName));
+                        qgcApp()->showAppErrorNotification(tr("%1 command failed").arg(rawCommandName));
                         break;
                     default:
                         // Do nothing

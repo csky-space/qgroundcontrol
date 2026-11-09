@@ -227,7 +227,7 @@ Item {
 
     Rectangle {
         id:                  cameraTiltControl
-        width:               60
+        width:               ScreenTools.defaultFontPixelWidth * 6
         radius:              4
         color:               "#80202020"
         anchors.top:         instrumentPanel.top
@@ -374,7 +374,7 @@ Item {
                         const marksCount = rangeDegrees / markStepDegrees + 1;
                         const offsetY = (markStepDegrees - (cameraTiltControl.tiltMax % markStepDegrees)) * pixelsPerDegree
 
-                        const mainMarkSize = width * 0.5;
+                        const mainMarkSize = width * 0.4;
                         const markSize = mainMarkSize / 3;
                         const bigMarkSize = markSize * 2;
 
@@ -386,7 +386,8 @@ Item {
                         ctx.strokeStyle = "#ffffff";
                         ctx.fillStyle = "#ffffff";
 
-                        const fontSize = 10;
+                        const pointToPixels = 1.333;
+                        const fontSize = ScreenTools.smallFontPointSize * pointToPixels;
                         ctx.font = fontSize + "px sans-serif";
                         ctx.textAlign = "right";
                         ctx.textBaseline = "middle";
@@ -444,7 +445,7 @@ Item {
                         ctx.stroke();
 
                         for (let j = 0; j < labels.length; j++) {
-                            ctx.fillText(labels[j].text, -mainMarkSize - 2, labels[j].y);
+                            ctx.fillText(labels[j].text, -mainMarkSize, labels[j].y);
                         }
                     }
                 }
@@ -512,11 +513,13 @@ Item {
 
             QGCLabel {
                 text: "C: "
+                font.pointSize: ScreenTools.smallFontPointSize
                 color: "#C02020"
             }
             QGCLabel {
                 text: cameraTiltControl.currentTilt.toFixed(1)
-                width: 24
+                font.pointSize: ScreenTools.smallFontPointSize
+                width: ScreenTools.defaultFontPixelWidth * 3
             }
         }
 
@@ -527,11 +530,13 @@ Item {
 
             QGCLabel {
                 text:  "T: "
+                font.pointSize: ScreenTools.smallFontPointSize
                 color: "#20a020"
             }
             QGCLabel {
                 text: cameraTiltControl.targetTilt.toFixed(1)
-                width: 24
+                font.pointSize: ScreenTools.smallFontPointSize
+                width: ScreenTools.defaultFontPixelWidth * 3
             }
         }
     }

@@ -139,6 +139,12 @@ public slots:
     /// one after the other.
     void showRebootAppMessage(const QString& message, const QString& title = QString());
 
+    /// A set of calls to display notification in bottom-right edge of the window
+    void showAppInfoNotification(const QString& message, const QString& title = QString());
+    void showAppSuccessNotification(const QString& message, const QString& title = QString());
+    void showAppWarningNotification(const QString& message, const QString& title = QString());
+    void showAppErrorNotification(const QString& message, const QString& title = QString());
+
 signals:
     /// This is connected to MAVLinkProtocol::checkForLostLogFiles. We signal this to ourselves to call the slot
     /// on the MAVLinkProtocol thread;

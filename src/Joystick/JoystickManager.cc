@@ -128,6 +128,8 @@ void JoystickManager::setActiveJoystick(Joystick* joystick)
 {
     QSettings settings;
 
+    Joystick* prevJoystick = _activeJoystick;
+
     if (joystick != nullptr && !_name2JoystickMap.contains(joystick->name())) {
         qCWarning(JoystickManagerLog) << "Set active not in map" << joystick->name();
         return;
@@ -150,8 +152,12 @@ void JoystickManager::setActiveJoystick(Joystick* joystick)
         settings.setValue(_settingsKeyActiveJoystick, _activeJoystick->name());
     }
 
+    if (prevJoystick != nullptr && _activeJoystick == nullptr) {
+        emit activeJoystickLost();
+    }
+
     emit activeJoystickChanged(_activeJoystick);
-    emit activeJoystickNameChanged(_activeJoystick?_activeJoystick->name():"");
+    emit activeJoystickNameChanged(_activeJoystick ? _activeJoystick->name() : "");
 }
 
 QVariantList JoystickManager::joysticks(void)

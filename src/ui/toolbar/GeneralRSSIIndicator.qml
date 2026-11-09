@@ -23,7 +23,7 @@ Item {
     id:             _root
     anchors.top:    parent.top
     anchors.bottom: parent.bottom
-    width:          indicatorRow.width
+    width:          status !== 0 ? indicatorRow.width : 0
     visible:        status !== 0
 
     property bool showIndicator:        true

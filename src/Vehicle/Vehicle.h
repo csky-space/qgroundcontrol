@@ -314,6 +314,7 @@ public:
     Q_PROPERTY(Fact* flightDistance     READ flightDistance     CONSTANT)
     Q_PROPERTY(Fact* distanceToHome     READ distanceToHome     CONSTANT)
     Q_PROPERTY(Fact* timeToHome         READ timeToHome         CONSTANT)
+    Q_PROPERTY(Fact* flightTime         READ flightTime         CONSTANT)
     Q_PROPERTY(Fact* missionItemIndex   READ missionItemIndex   CONSTANT)
     Q_PROPERTY(Fact* headingToNextWP    READ headingToNextWP    CONSTANT)
     Q_PROPERTY(Fact* distanceToNextWP   READ distanceToNextWP   CONSTANT)
@@ -725,6 +726,7 @@ public:
     Fact* flightDistance                    () { return &_flightDistanceFact; }
     Fact* distanceToHome                    () { return &_distanceToHomeFact; }
     Fact* timeToHome                        () { return &_timeToHomeFact; }
+    Fact* flightTime                        () { return &_flightTimeFact; }
     Fact* missionItemIndex                  () { return &_missionItemIndexFact; }
     Fact* headingToNextWP                   () { return &_headingToNextWPFact; }
     Fact* distanceToNextWP                  () { return &_distanceToNextWPFact; }

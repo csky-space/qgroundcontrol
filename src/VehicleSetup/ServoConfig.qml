@@ -37,7 +37,7 @@ SetupPage {
         id: pageComponent
 
         ColumnLayout {
-            spacing: 10
+            spacing: ScreenTools.defaultFontPixelHeight * 0.5
             width:   servoPage.width
             height:  servoPage.height
 
@@ -68,8 +68,10 @@ SetupPage {
                 model:             servoController.servoModel
                 Layout.fillWidth:  true
                 Layout.fillHeight: true
-                cellWidth:         320
-                cellHeight:        servoPage.isControlEnabled ? 190 : 120
+                cellWidth:         ScreenTools.defaultFontPixelHeight * 20
+                cellHeight:        servoPage.isControlEnabled
+                                   ? ScreenTools.defaultFontPixelHeight * 11
+                                   : ScreenTools.defaultFontPixelHeight * 7
                 flow:              GridView.FlowLeftToRight
                 clip:              true
 
@@ -77,23 +79,23 @@ SetupPage {
                     color:        "#00000000"
                     border.width: 1
                     border.color: "#ffffff"
-                    radius:       4
-                    width:        gridView.cellWidth - 10
-                    height:       gridView.cellHeight - 10
-                    x:            5
-                    y:            5
+                    radius:       ScreenTools.defaultFontPixelHeight * 0.15
+                    width:        gridView.cellWidth  - ScreenTools.defaultFontPixelWidth  * 0.75
+                    height:       gridView.cellHeight - ScreenTools.defaultFontPixelWidth  * 0.75
+                    x:            ScreenTools.defaultFontPixelWidth  * 0.375
+                    y:            ScreenTools.defaultFontPixelWidth  * 0.375
 
                     required property int index
                     property var servo: servoController.servoModel[index]
 
                     ColumnLayout {
                         anchors.fill:    parent
-                        anchors.margins: 6
+                        anchors.margins: ScreenTools.defaultFontPixelHeight * 0.3
 
                         QGCLabel {
                             text:                qsTr("Servo ") + (servo.index + 1)
                             Layout.alignment:    Qt.AlignVCenter
-                            Layout.minimumWidth: 60
+                            Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 7.5
                             font.pointSize:      ScreenTools.largeFontPointSize
                         }
 
@@ -103,23 +105,23 @@ SetupPage {
                             QGCLabel {
                                 text:                qsTr("min:")
                                 Layout.alignment:    Qt.AlignVCenter
-                                Layout.minimumWidth: 20
+                                Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 2.5
                             }
 
                             FactTextField {
                                 fact:                  servo.minValueFact
                                 Layout.alignment:      Qt.AlignVCenter
-                                Layout.preferredWidth: 70
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 11
                                 enabled:               servoPage.isEditingEnabled
                             }
 
                             Rectangle {
                                 height:           ScreenTools.defaultFontPixelHeight
-                                width:            120
+                                width:            ScreenTools.defaultFontPixelWidth * 15
                                 color:            "#333333"
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignVCenter
-                                radius:           4
+                                radius:           ScreenTools.defaultFontPixelHeight * 0.15
 
                                 Rectangle {
                                     color:          "#20af20"
@@ -127,7 +129,7 @@ SetupPage {
                                     anchors.top:    parent.top
                                     anchors.bottom: parent.bottom
                                     width:          servo.normalizedValue * parent.width
-                                    radius:         4
+                                    radius:         ScreenTools.defaultFontPixelHeight * 0.15
                                 }
 
                                 QGCLabel {
@@ -139,13 +141,13 @@ SetupPage {
                             QGCLabel {
                                 text:                qsTr("max:")
                                 Layout.alignment:    Qt.AlignVCenter
-                                Layout.minimumWidth: 20
+                                Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 2.5
                             }
 
                             FactTextField {
                                 fact:                  servo.maxValueFact
                                 Layout.alignment:      Qt.AlignVCenter
-                                Layout.preferredWidth: 70
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 11
                                 enabled:               servoPage.isEditingEnabled
                             }
                         }
@@ -173,7 +175,7 @@ SetupPage {
 
                                 FactComboBox {
                                     fact:                  servo.functionFact
-                                    Layout.preferredWidth: 120
+                                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 15
                                     Layout.alignment:      Qt.AlignVCenter
                                     enabled:               servoPage.isEditingEnabled
                                     indexModel:            false
@@ -184,7 +186,7 @@ SetupPage {
                         GridLayout {
                             columns:       2
                             columnSpacing: ScreenTools.defaultFontPixelWidth
-                            rowSpacing:    ScreenTools.defaultFontPixelHeight * 0.25
+                            rowSpacing:    ScreenTools.defaultFontPixelHeight * 0.15
                             visible:       servoPage.isControlEnabled
 
                             QGCButton {
@@ -196,9 +198,7 @@ SetupPage {
 
                                 onClicked: {
                                     var v = Number(servo.minValueFact.value);
-                                    if (isNaN(v)) {
-                                        return;
-                                    }
+                                    if (isNaN(v)) return;
                                     servoController.setServoValue(servo.index, v);
                                 }
                             }
@@ -211,9 +211,7 @@ SetupPage {
 
                                 onClicked: {
                                     var v = Number(servo.maxValueFact.value);
-                                    if (isNaN(v)) {
-                                        return;
-                                    }
+                                    if (isNaN(v)) return;
                                     servoController.setServoValue(servo.index, v);
                                 }
                             }
@@ -226,9 +224,7 @@ SetupPage {
 
                                 onClicked: {
                                     let v = Number(servoValueField.text)
-                                    if (isNaN(v)) {
-                                        return;
-                                    }
+                                    if (isNaN(v)) return;
                                     v = Math.min(Math.max(v, 0), 65535);
                                     servoController.setServoValue(servo.index, v);
                                 }

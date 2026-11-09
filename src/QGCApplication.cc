@@ -775,7 +775,8 @@ void QGCApplication::showAppMessage(const QString& message, const QString& title
     if (rootQmlObject) {
         QVariant varReturn;
         QVariant varMessage = QVariant::fromValue(message);
-        QMetaObject::invokeMethod(_rootQmlObject(), "_showMessageDialog", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, dialogTitle), Q_ARG(QVariant, varMessage));
+        // QMetaObject::invokeMethod(_rootQmlObject(), "_showMessageDialog", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, dialogTitle), Q_ARG(QVariant, varMessage));
+        QMetaObject::invokeMethod(_rootQmlObject(), "showErrorNotification", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, dialogTitle), Q_ARG(QVariant, varMessage));
     } else if (runningUnitTests()) {
         // Unit tests can run without UI
         qDebug() << "QGCApplication::showAppMessage unittest title:message" << dialogTitle << message;
@@ -800,6 +801,66 @@ void QGCApplication::showRebootAppMessage(const QString& message, const QString&
     }
 
     showAppMessage(message, title);
+}
+
+void QGCApplication::showAppInfoNotification(const QString& message, const QString& title) {
+    QObject* rootQmlObject = _rootQmlObject();
+    if (rootQmlObject) {
+        QVariant varReturn;
+        QVariant varMessage = QVariant::fromValue(message);
+        QMetaObject::invokeMethod(_rootQmlObject(), "showInfoNotification", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, title), Q_ARG(QVariant, varMessage));
+    } else if (runningUnitTests()) {
+        qDebug() << "QGCApplication::showAppInfoNotification unittest title:message" << title << message;
+    } else {
+        // If UI is not ready, show as message
+        _delayedAppMessages.append(QPair<QString, QString>(title, message));
+        QTimer::singleShot(200, this, &QGCApplication::_showDelayedAppMessages);
+    }
+}
+
+void QGCApplication::showAppSuccessNotification(const QString& message, const QString& title) {
+    QObject* rootQmlObject = _rootQmlObject();
+    if (rootQmlObject) {
+        QVariant varReturn;
+        QVariant varMessage = QVariant::fromValue(message);
+        QMetaObject::invokeMethod(_rootQmlObject(), "showSuccessNotification", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, title), Q_ARG(QVariant, varMessage));
+    } else if (runningUnitTests()) {
+        qDebug() << "QGCApplication::showAppSuccessNotification unittest title:message" << title << message;
+    } else {
+        // If UI is not ready, show as message
+        _delayedAppMessages.append(QPair<QString, QString>(title, message));
+        QTimer::singleShot(200, this, &QGCApplication::_showDelayedAppMessages);
+    }
+}
+
+void QGCApplication::showAppWarningNotification(const QString& message, const QString& title) {
+    QObject* rootQmlObject = _rootQmlObject();
+    if (rootQmlObject) {
+        QVariant varReturn;
+        QVariant varMessage = QVariant::fromValue(message);
+        QMetaObject::invokeMethod(_rootQmlObject(), "showWarningNotification", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, title), Q_ARG(QVariant, varMessage));
+    } else if (runningUnitTests()) {
+        qDebug() << "QGCApplication::showAppWarningNotification unittest title:message" << title << message;
+    } else {
+        // If UI is not ready, show as message
+        _delayedAppMessages.append(QPair<QString, QString>(title, message));
+        QTimer::singleShot(200, this, &QGCApplication::_showDelayedAppMessages);
+    }
+}
+
+void QGCApplication::showAppErrorNotification(const QString& message, const QString& title) {
+    QObject* rootQmlObject = _rootQmlObject();
+    if (rootQmlObject) {
+        QVariant varReturn;
+        QVariant varMessage = QVariant::fromValue(message);
+        QMetaObject::invokeMethod(_rootQmlObject(), "showErrorNotification", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, title), Q_ARG(QVariant, varMessage));
+    } else if (runningUnitTests()) {
+        qDebug() << "QGCApplication::showAppErrorNotification unittest title:message" << title << message;
+    } else {
+        // If UI is not ready, show as message
+        _delayedAppMessages.append(QPair<QString, QString>(title, message));
+        QTimer::singleShot(200, this, &QGCApplication::_showDelayedAppMessages);
+    }
 }
 
 void QGCApplication::_showDelayedAppMessages(void)

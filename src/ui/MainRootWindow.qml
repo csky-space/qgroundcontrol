@@ -728,4 +728,667 @@ ApplicationWindow {
             }
         }
     }
+
+    Connections {
+        target: QGroundControl.multiVehicleManager.activeVehicle
+        ignoreUnknownSignals: true
+
+        function onTextMessageReceived(uasid, componentid, severity, text, description) {
+            const isFailsafe = text.toLowerCase().indexOf("failsafe") !== -1;
+
+            if (isFailsafe) {
+                const isCleared = text.toLowerCase().indexOf("cleared") !== -1;
+                if (isCleared) {
+                    showSuccessNotification(qsTr("Failsafe Cleared"), text);
+                } else {
+                    showErrorNotification(qsTr("Failsafe"), text);
+                    showFailsafeWarning(text)
+                }
+                return;
+            }
+
+            if (severity > 4) {
+                return;
+            } else if (severity === 4) {
+                showWarningNotification(qsTr("ArduPilot"), text);
+            } else {
+                showErrorNotification(qsTr("ArduPilot"), text);
+            }
+        }
+    }
+
+    //-------------------------------------------------------------------------
+    //-- Notification system
+    //-------------------------------------------------------------------------
+
+    property int           _notificationIdCounter: 0
+    readonly property int  _notificationMaxVisible: 5
+    readonly property real _notificationButtonSize:  ScreenTools.defaultFontPixelWidth * 6
+    readonly property real _notificationEdgeMargin:  ScreenTools.defaultFontPixelWidth
+    ListModel { id: notificationModel }
+
+    readonly property int _notificationHistoryMax: 1000
+    property       int    _notificationUnreadCount: 0
+    property       bool   _notificationHistoryOpen: false
+    ListModel { id: notificationHistoryModel }
+
+    Timer {
+        id: notificationExpiryTimer
+        interval: 100
+        repeat:   true
+        running:  notificationModel.count > 0
+        onTriggered: _pruneExpiredNotifications()
+    }
+
+    function _indexOf(nid) {
+        for (let i = 0; i < notificationModel.count; i++)
+            if (notificationModel.get(i).nid === nid) return i
+        return -1
+    }
+
+    function _pruneExpiredNotifications() {
+        const now = Date.now()
+        for (let i = notificationModel.count - 1; i >= 0; i--) {
+            const n = notificationModel.get(i)
+            if (n.hoverStartedAt === 0 && n.expiresAt > 0 && now >= n.expiresAt)
+                notificationModel.remove(i)
+        }
+    }
+
+    function showNotification(title, text, severity, timeout) {
+        const sev = severity || "info"
+        const to  = (timeout === undefined) ? 5000 : timeout
+
+        while (notificationModel.count >= _notificationMaxVisible)
+            notificationModel.remove(0)
+
+        notificationModel.append({
+            "nid":            _notificationIdCounter++,
+            "title":          title || "",
+            "text":           text  || "",
+            "severity":       sev,
+            "timeout":        to,
+            "expiresAt":      to > 0 ? Date.now() + to : 0,
+            "hoverDepth":     0,
+            "hoverStartedAt": 0
+        })
+
+        notificationHistoryModel.insert(0, {
+                "title":     title || "",
+                "text":      text  || "",
+                "severity":  sev,
+                "timestamp": Date.now()
+            })
+        while (notificationHistoryModel.count > _notificationHistoryMax)
+            notificationHistoryModel.remove(notificationHistoryModel.count - 1)
+
+        _notificationUnreadCount++
+    }
+
+    function pauseNotification(nid) {
+        const i = _indexOf(nid); if (i < 0) return
+        const depth = notificationModel.get(i).hoverDepth + 1
+        notificationModel.setProperty(i, "hoverDepth", depth)
+        if (depth === 1)
+            notificationModel.setProperty(i, "hoverStartedAt", Date.now())
+    }
+
+    function resumeNotification(nid) {
+        const i = _indexOf(nid); if (i < 0) return
+        const n = notificationModel.get(i)
+        const depth = Math.max(0, n.hoverDepth - 1)
+        notificationModel.setProperty(i, "hoverDepth", depth)
+        if (depth === 0 && n.hoverStartedAt > 0) {
+            if (n.expiresAt > 0)
+                notificationModel.setProperty(i, "expiresAt",
+                    n.expiresAt + (Date.now() - n.hoverStartedAt))
+            notificationModel.setProperty(i, "hoverStartedAt", 0)
+        }
+    }
+
+    function dismissNotification(nid) {
+        const i = _indexOf(nid)
+        if (i >= 0) notificationModel.remove(i)
+    }
+
+    function clearNotifications() {
+        notificationModel.clear()
+    }
+
+    function showInfoNotification(title, text)    { showNotification(title ? title : qsTr("Info"),    text, "info")    }
+    function showSuccessNotification(title, text) { showNotification(title ? title : qsTr("Success"), text, "success") }
+    function showWarningNotification(title, text) { showNotification(title ? title : qsTr("Warning"), text, "warning") }
+    function showErrorNotification(title, text)   { showNotification(title ? title : qsTr("Error"),   text, "error")   }
+
+    function toggleHistoryPanel() {
+        _notificationHistoryOpen = !_notificationHistoryOpen
+        if (_notificationHistoryOpen)
+            _notificationUnreadCount = 0
+    }
+
+    function clearNotificationHistory() {
+        notificationHistoryModel.clear()
+        _notificationUnreadCount = 0
+    }
+
+    function _formatHistoryTime(ts) {
+        return Qt.formatTime(new Date(ts), "hh:mm:ss")
+    }
+
+    Window {
+        id: notificationButtonWindow
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+        color:  "transparent"
+        width:  _notificationButtonSize
+        height: _notificationButtonSize
+        x: mainWindow.x + mainWindow.width  - width  - _notificationEdgeMargin
+        y: mainWindow.y + mainWindow.height - height - _notificationEdgeMargin
+
+        function _shouldBeVisible() {
+            return mainWindow.visibility !== Window.Minimized
+                && mainWindow.visibility !== Window.Hidden
+        }
+
+        function _remap() {
+            if (!_shouldBeVisible()) {
+                visible = false
+                return
+            }
+            visible = false
+            Qt.callLater(function() {
+                if (!_shouldBeVisible()) return
+                visible = true
+                raise()
+            })
+        }
+
+        Component.onCompleted: _remap()
+
+        Connections {
+            target: mainWindow
+            function onVisibilityChanged() { notificationButtonWindow._remap() }
+            function onXChanged()           { notificationButtonWindow._remap() }
+            function onYChanged()           { notificationButtonWindow._remap() }
+        }
+
+        Rectangle {
+            id: historyButton
+            anchors.fill: parent
+            radius: 8
+            color:  historyButtonMouse.containsMouse ? qgcPal.button : qgcPal.window
+            border.color: qgcPal.windowShade
+            border.width: 1
+
+            QGCColoredImage {
+                source:             "/InstrumentValueIcons/notifications-outline.svg"
+                color:              qgcPal.text
+                width:              ScreenTools.defaultFontPixelHeight * 1.75
+                height:             ScreenTools.defaultFontPixelHeight * 1.25
+                sourceSize.height:  height
+                fillMode:           Image.PreserveAspectFit
+                anchors.centerIn:   parent
+            }
+
+            Rectangle {
+                visible: _notificationUnreadCount > 0
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 0.3
+                anchors.topMargin: ScreenTools.defaultFontPixelWidth * 0.3
+                width:  Math.max(ScreenTools.defaultFontPixelWidth * 1.6, unreadBadgeLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 0.5)
+                height: ScreenTools.defaultFontPixelWidth * 1.6
+                radius: height / 2
+                color:  qgcPal.colorRed
+
+                QGCLabel {
+                    id: unreadBadgeLabel
+                    anchors.centerIn: parent
+                    text: _notificationUnreadCount > 99 ? "99+" : _notificationUnreadCount
+                    color: "white"
+                    font.pointSize: ScreenTools.defaultFontPointSize * 0.7
+                    font.bold: true
+                }
+            }
+
+            MouseArea {
+                id: historyButtonMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: toggleHistoryPanel()
+            }
+        }
+    }
+
+    Window {
+        id: notificationHistoryOverlay
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+        color: "transparent"
+        visible: _notificationHistoryOpen
+                 && mainWindow.visibility !== Window.Minimized
+                 && mainWindow.visibility !== Window.Hidden
+
+        x: mainWindow.x; y: mainWindow.y
+        width:  mainWindow.width
+        height: mainWindow.height
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: _notificationHistoryOpen = false
+        }
+
+        onVisibleChanged: {
+            if (visible)
+                Qt.callLater(historyList.positionViewAtBeginning)
+        }
+
+        Rectangle {
+            id: historyPanel
+            anchors.right:  parent.right
+            anchors.bottom: parent.bottom
+            anchors.rightMargin:  _notificationEdgeMargin
+            anchors.bottomMargin: _notificationButtonSize + _notificationEdgeMargin * 2
+            width:  Math.min(ScreenTools.defaultFontPixelWidth  * 80, parent.width  * 0.6)
+            height: Math.min(ScreenTools.defaultFontPixelHeight * 45, parent.height * 0.7)
+            color:  qgcPal.window
+            radius: ScreenTools.defaultFontPixelHeight * 0.3
+            border.color: qgcPal.windowShade
+            border.width: 1
+
+            MouseArea { anchors.fill: parent; onClicked: {} }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: ScreenTools.defaultFontPixelWidth * 0.8
+                spacing: ScreenTools.defaultFontPixelHeight * 0.4
+
+                // ---- Header (unchanged) --------------------------------------------
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: ScreenTools.defaultFontPixelWidth * 0.8
+
+                    QGCLabel {
+                        Layout.fillWidth: true
+                        text: qsTr("Notification History")
+                        font.bold: true
+                        font.pointSize: ScreenTools.defaultFontPointSize * 1.1
+                        color: qgcPal.text
+                    }
+
+                    QGCLabel {
+                        text: qsTr("Clear")
+                        color: qgcPal.text
+                        opacity: clearHistoryMouse.containsMouse ? 1.0 : 0.7
+
+                        MouseArea {
+                            id: clearHistoryMouse
+                            anchors.fill: parent
+                            anchors.margins: -ScreenTools.defaultFontPixelWidth * 0.5
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: clearNotificationHistory()
+                        }
+                    }
+
+                    QGCLabel {
+                        text: "\u2715"
+                        color: qgcPal.text
+                        opacity: closeHistoryMouse.containsMouse ? 1.0 : 0.55
+
+                        MouseArea {
+                            id: closeHistoryMouse
+                            anchors.fill: parent
+                            anchors.margins: -ScreenTools.defaultFontPixelWidth * 0.5
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: _notificationHistoryOpen = false
+                        }
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: qgcPal.windowShade }
+
+                // ---- Content (unchanged) -------------------------------------------
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    ListView {
+                        id: historyList
+                        anchors.fill: parent
+                        visible: notificationHistoryModel.count > 0
+                        clip: true
+                        spacing: ScreenTools.defaultFontPixelHeight * 0.3
+                        model: notificationHistoryModel
+
+                        ScrollBar.vertical: ScrollBar { }
+
+                        delegate: Rectangle {
+                            width: historyList.width
+                            height: historyItemLayout.implicitHeight
+                                    + ScreenTools.defaultFontPixelHeight * 0.5
+                            color:  qgcPal.windowShade
+                            radius: ScreenTools.defaultFontPixelHeight * 0.2
+
+                            Rectangle {
+                                anchors.left:   parent.left
+                                anchors.top:    parent.top
+                                anchors.bottom: parent.bottom
+                                width: ScreenTools.defaultFontPixelWidth * 0.4
+                                color: {
+                                    switch (model.severity) {
+                                    case "success": return qgcPal.colorGreen
+                                    case "warning": return qgcPal.colorOrange
+                                    case "error":   return qgcPal.colorRed
+                                    default:        return qgcPal.colorBlue
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                id: historyItemLayout
+                                anchors.left:  parent.left
+                                anchors.right: parent.right
+                                anchors.top:   parent.top
+                                anchors.leftMargin:  ScreenTools.defaultFontPixelWidth  * 1.2
+                                anchors.rightMargin: ScreenTools.defaultFontPixelWidth  * 0.6
+                                anchors.topMargin:   ScreenTools.defaultFontPixelHeight * 0.25
+                                spacing: ScreenTools.defaultFontPixelHeight * 0.15
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: ScreenTools.defaultFontPixelWidth * 0.5
+
+                                    QGCLabel {
+                                        Layout.fillWidth: true
+                                        text: model.title
+                                        font.bold: true
+                                        color: qgcPal.text
+                                        elide: Text.ElideRight
+                                    }
+
+                                    QGCLabel {
+                                        text: _formatHistoryTime(model.timestamp)
+                                        color: qgcPal.text
+                                        opacity: 0.5
+                                        font.pointSize: ScreenTools.defaultFontPointSize * 0.85
+                                    }
+                                }
+
+                                QGCLabel {
+                                    Layout.fillWidth: true
+                                    text: model.text
+                                    wrapMode: Text.WordWrap
+                                    color: qgcPal.text
+                                    opacity: 0.85
+                                }
+                            }
+                        }
+                    }
+
+                    QGCLabel {
+                        anchors.fill: parent
+                        visible: notificationHistoryModel.count === 0
+                        text: qsTr("No notifications yet")
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: qgcPal.text
+                        opacity: 0.6
+                    }
+                }
+
+                // ---- NEW: bottom separator -----------------------------------------
+                Rectangle { Layout.fillWidth: true; height: 1; color: qgcPal.windowShade }
+
+                // ---- NEW: bottom Clear button --------------------------------------
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: ScreenTools.defaultFontPixelWidth * 0.5
+
+                    // Clear history (destructive, поэтому справа и с рамкой)
+                    Rectangle {
+                        id: clearFooterBtn
+
+                        readonly property bool _canClear: notificationHistoryModel.count > 0
+
+                        Layout.preferredWidth:  clearFooterLabel.implicitWidth  + ScreenTools.defaultFontPixelWidth  * 3
+                        Layout.preferredHeight: clearFooterLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.6
+                        radius: ScreenTools.defaultFontPixelHeight * 0.2
+                        color:  clearFooterMouse.containsMouse && _canClear
+                                ? qgcPal.buttonHighlight : qgcPal.button
+                        border.color: qgcPal.windowShade
+                        border.width: 1
+                        opacity: _canClear ? 1.0 : 0.4
+
+                        QGCLabel {
+                            id: clearFooterLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Clear History")
+                            color: qgcPal.buttonText
+                        }
+
+                        MouseArea {
+                            id: clearFooterMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: clearFooterBtn._canClear
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: clearNotificationHistory()
+                        }
+                    }
+
+                    // Spacer — прижимает Clear к правому краю
+                    Item { Layout.fillWidth: true }
+
+                    // Scroll to top
+                    Rectangle {
+                        id: scrollTopBtn
+
+                        readonly property bool _canScroll:
+                            historyList.contentHeight > historyList.height
+                            && !historyList.atYBeginning
+
+                        Layout.preferredWidth:  scrollTopLabel.implicitWidth  + ScreenTools.defaultFontPixelWidth  * 2
+                        Layout.preferredHeight: scrollTopLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.6
+                        radius: ScreenTools.defaultFontPixelHeight * 0.2
+                        color: (_canScroll && scrollTopMouse.containsMouse)
+                               ? qgcPal.buttonHighlight : qgcPal.button
+                        border.color: qgcPal.windowShade
+                        border.width: 1
+                        opacity: _canScroll ? 1.0 : 0.4
+
+                        QGCLabel {
+                            id: scrollTopLabel
+                            anchors.centerIn: parent
+                            text: qsTr("To Newest")
+                            color: qgcPal.buttonText
+                        }
+
+                        MouseArea {
+                            id: scrollTopMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: scrollTopBtn._canScroll
+                                         ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (!scrollTopBtn._canScroll) return
+                                historyList.positionViewAtBeginning()
+                            }
+                        }
+                    }
+
+                    // Scroll to bottom
+                    Rectangle {
+                        id: scrollBottomBtn
+
+                        readonly property bool _canScroll:
+                            historyList.contentHeight > historyList.height
+                            && !historyList.atYEnd
+
+                        Layout.preferredWidth:  scrollBottomLabel.implicitWidth  + ScreenTools.defaultFontPixelWidth  * 2
+                        Layout.preferredHeight: scrollBottomLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.6
+                        radius: ScreenTools.defaultFontPixelHeight * 0.2
+                        color: (_canScroll && scrollBottomMouse.containsMouse)
+                               ? qgcPal.buttonHighlight : qgcPal.button
+                        border.color: qgcPal.windowShade
+                        border.width: 1
+                        opacity: _canScroll ? 1.0 : 0.4
+
+
+                        QGCLabel {
+                            id: scrollBottomLabel
+                            anchors.centerIn: parent
+                            text: qsTr("To Oldest")
+                            color: qgcPal.buttonText
+                        }
+
+                        MouseArea {
+                            id: scrollBottomMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: scrollBottomBtn._canScroll
+                                         ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (!scrollBottomBtn._canScroll) return
+                                historyList.positionViewAtEnd()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Window {
+        id: notificationWindow
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+        color: "transparent"
+
+        Binding {
+            target: notificationWindow
+            property: "visible"
+            value: notificationModel.count > 0
+                   && !_notificationHistoryOpen
+                   && mainWindow.visibility !== Window.Minimized
+                   && mainWindow.visibility !== Window.Hidden
+        }
+
+        onVisibleChanged: {
+            if (visible)
+                raise()
+        }
+
+        x: mainWindow.x + mainWindow.width - width - _notificationEdgeMargin
+        y: mainWindow.y + mainWindow.height - _notificationButtonSize - _notificationEdgeMargin * 2 - height
+        width:  Math.min(ScreenTools.defaultFontPixelWidth * 60, mainWindow.width * 0.45)
+        height: Math.max(ScreenTools.defaultFontPixelHeight * 2, Math.min(notificationList.contentHeight, mainWindow.height * 0.6))
+
+        ListView {
+            id:           notificationList
+            anchors.fill: parent
+            spacing:      ScreenTools.defaultFontPixelHeight * 0.5
+            clip:         true
+            interactive:  false
+            model:        notificationModel
+
+            add: Transition {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
+                NumberAnimation { property: "x"; from: -40; to: 0; duration: 220; easing.type: Easing.OutCubic }
+            }
+            remove: Transition {
+                NumberAnimation { property: "opacity"; to: 0; duration: 160 }
+                NumberAnimation { property: "x"; to: -40; duration: 160 }
+            }
+            displaced: Transition {
+                NumberAnimation { properties: "y"; duration: 180; easing.type: Easing.OutCubic }
+            }
+
+            delegate: Rectangle {
+                id: notificationCard
+                width:  notificationList.width
+                height: notificationLayout.implicitHeight
+                        + ScreenTools.defaultFontPixelHeight * 0.5
+                color:  qgcPal.window
+                radius: ScreenTools.defaultFontPixelHeight * 0.3
+                border.color: qgcPal.windowShade
+                border.width: 1
+
+                // Severity stripe — unchanged
+                Rectangle {
+                    anchors.left:   parent.left
+                    anchors.top:    parent.top
+                    anchors.bottom: parent.bottom
+                    width: ScreenTools.defaultFontPixelWidth * 0.6
+                    color: {
+                        switch (model.severity) {
+                        case "success": return qgcPal.colorGreen
+                        case "warning": return qgcPal.colorOrange
+                        case "error":   return qgcPal.colorRed
+                        default:        return qgcPal.colorBlue
+                        }
+                    }
+                }
+
+                RowLayout {
+                    id: notificationLayout
+                    anchors.left:        parent.left
+                    anchors.right:       parent.right
+                    anchors.top:         parent.top
+                    anchors.leftMargin:  ScreenTools.defaultFontPixelWidth * 1.5
+                    anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 0.75
+                    anchors.topMargin:   ScreenTools.defaultFontPixelHeight * 0.25
+                    spacing:             ScreenTools.defaultFontPixelWidth
+
+                    ColumnLayout {
+                        Layout.fillWidth: true                 // <-- was missing
+                        spacing: ScreenTools.defaultFontPixelWidth * 0.5
+
+                        RowLayout {
+                            Layout.fillWidth: true             // <-- was missing
+                            spacing: ScreenTools.defaultFontPixelWidth
+
+                            QGCLabel {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                text: model.title
+                                wrapMode: Text.WordWrap
+                                font.bold: true
+                                color: qgcPal.text
+                            }
+
+                            QGCLabel {
+                                Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                                text: "\u2715"
+                                color: qgcPal.text
+                                opacity: closeMouse.containsMouse ? 1.0 : 0.55
+                                font.pointSize: ScreenTools.defaultFontPointSize * 0.9
+
+                                MouseArea {
+                                    id: closeMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mainWindow.dismissNotification(model.nid)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: "#ffffff"
+                        }
+
+                        QGCLabel {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            text: model.text
+                            wrapMode: Text.WordWrap
+                            color: qgcPal.text
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
