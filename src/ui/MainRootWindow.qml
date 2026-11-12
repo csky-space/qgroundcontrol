@@ -729,6 +729,82 @@ ApplicationWindow {
         }
     }
 
+    //-------------------------------------------------------------------------
+    //-- Central failsafe warning
+    //-------------------------------------------------------------------------
+
+    Popup {
+        id:                 failsafeWarningPopup
+        parent:             Overlay.overlay
+        anchors.centerIn:   Overlay.overlay
+        width:              Math.min(mainWindow.width * 0.6, ScreenTools.defaultFontPixelWidth * 50)
+        padding:            ScreenTools.defaultFontPixelWidth * 1.5
+        modal:              false
+        focus:              false
+        dim:                false
+        closePolicy:        Popup.NoAutoClose   // закрывается только по Dismiss
+
+        property string warningText: ""
+
+        background: Rectangle {
+            color:          Qt.rgba(0.80, 0.10, 0.10, 0.85)   // красный, слегка полупрозрачный
+            border.color:   "white"
+            border.width:   1
+            radius:         ScreenTools.defaultFontPixelHeight * 0.5
+        }
+
+        contentItem: Column {
+            id:                 warningColumn
+            width:              failsafeWarningPopup.width
+                                - failsafeWarningPopup.leftPadding
+                                - failsafeWarningPopup.rightPadding
+            spacing:            ScreenTools.defaultFontPixelHeight * 0.5
+
+            QGCLabel {
+                width:              parent.width
+                text:               qsTr("Vehicle Failsafe")
+                font.pointSize:     ScreenTools.defaultFontPointSize
+                font.bold:          true
+                color:              "white"
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode:           Text.WordWrap
+            }
+
+            QGCLabel {
+                width:              parent.width
+                text:               failsafeWarningPopup.warningText
+                font.pointSize:     ScreenTools.smallFontPointSize
+                wrapMode:           Text.WordWrap
+                color:              "white"
+                horizontalAlignment: Text.AlignHCenter
+            }
+
+            QGCButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:               qsTr("Dismiss")
+                onClicked:          failsafeWarningPopup.close()
+            }
+        }
+
+        function showFailsafeWarning(text) {
+            failsafeWarningPopup.warningText = text && text.length ? text : qsTr("Vehicle is in failsafe mode")
+            if (!failsafeWarningPopup.visible) {
+                failsafeWarningPopup.open()
+            }
+        }
+
+        Connections {
+            target: QGroundControl.multiVehicleManager
+            function onActiveVehicleChanged() {
+                if (failsafeWarningPopup.visible
+                        && (!QGroundControl.multiVehicleManager.activeVehicle
+                            || !QGroundControl.multiVehicleManager.activeVehicle.failsafe)) {
+                    failsafeWarningPopup.close()
+                }
+            }
+        }
+    }
+
     Connections {
         target: QGroundControl.multiVehicleManager.activeVehicle
         ignoreUnknownSignals: true
@@ -742,7 +818,7 @@ ApplicationWindow {
                     showSuccessNotification(qsTr("Failsafe Cleared"), text);
                 } else {
                     showErrorNotification(qsTr("Failsafe"), text);
-                    showFailsafeWarning(text)
+                    failsafeWarningPopup.showFailsafeWarning(text)
                 }
                 return;
             }
@@ -753,6 +829,21 @@ ApplicationWindow {
                 showWarningNotification(qsTr("ArduPilot"), text);
             } else {
                 showErrorNotification(qsTr("ArduPilot"), text);
+            }
+        }
+
+        function onSystemStatusChanged() {
+            const v = QGroundControl.multiVehicleManager.activeVehicle
+            if (!v) {
+                return;
+            }
+            if (v.systemStatus === 5) {
+                failsafeWarningPopup.showFailsafeWarning(qsTr("System Status Critical: Vehicle may have entered failsafe mode"));
+            }
+            else if (v.systemStatus === 6) {
+                failsafeWarningPopup.showFailsafeWarning(qsTr("System Status Emergency: Vehicle may have entered failsafe mode"));
+            } else {
+                failsafeWarningPopup.close();
             }
         }
     }

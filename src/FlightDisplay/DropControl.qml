@@ -30,7 +30,7 @@ import QGroundControl.Vehicle       1.0
 // DropControl
 ToolStripAction {
     text:       qsTr(_dropActionText ? _dropActionText : "Error")
-    iconSource: "qrc:/qmlimages/drop.svg"
+    iconSource: _dropActionText ? "qrc:/qmlimages/Drop.svg" : "qrc:/qmlimages/DropError.svg"
     enabled:    _activeVehicle ? !QGroundControl.multiVehicleManager.activeVehicle.parameterManager.missingParameters : false
 
     property var _activeVehicle:  QGroundControl.multiVehicleManager.activeVehicle

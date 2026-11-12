@@ -268,6 +268,7 @@ public:
     Q_PROPERTY(bool                 turboModeEnabled            READ turboModeEnabled                                               NOTIFY turboModeEnabledChanged)
     Q_PROPERTY(bool                 turboModeActive             READ turboModeActive                                                NOTIFY turboModeActiveChanged)
     Q_PROPERTY(bool                 isSwitchingTurboMode        READ isSwitchingTurboMode                                           NOTIFY isSwitchingTurboModeChanged)
+    Q_PROPERTY(qint32               systemStatus                READ systemStatus                                                   NOTIFY systemStatusChanged)
 
     // The following properties relate to Orbit status
     Q_PROPERTY(bool             orbitActive     READ orbitActive        NOTIFY orbitActiveChanged)
@@ -679,6 +680,7 @@ public:
     bool            turboModeEnabled            () const { return _turboModeEnabled; }
     bool            turboModeActive             () const { return _turboModeActive; }
     bool            isSwitchingTurboMode        () const { return _isSwitchingTurboMode; }
+    qint32          systemStatus                () const { return _systemStatus; }
 
     /// Get the maximum MAVLink protocol version supported
     /// @return the maximum version
@@ -1070,6 +1072,7 @@ signals:
     void turboModeEnabledChanged();
     void turboModeActiveChanged();
     void isSwitchingTurboModeChanged();
+    void systemStatusChanged();
 
 private slots:
     void _mavlinkMessageReceived            (LinkInterface* link, mavlink_message_t message);
@@ -1430,9 +1433,10 @@ private:
     bool _multirotor_speed_limits_available = false;
     bool _fixed_wing_airspeed_limits_available = false;
 
-    bool _turboModeEnabled = false;
-    bool _turboModeActive = false;
-    bool _isSwitchingTurboMode = false;
+    bool   _turboModeEnabled = false;
+    bool   _turboModeActive = false;
+    bool   _isSwitchingTurboMode = false;
+    qint32 _systemStatus = 0;
 
     // FactGroup facts
     Fact _rollFact;

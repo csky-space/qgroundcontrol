@@ -1840,6 +1840,11 @@ void Vehicle::_handleHeartbeat(mavlink_message_t& message)
             emit flightModeChanged(flightMode());
         }
     }
+
+    if (heartbeat.system_status != _systemStatus) {
+        _systemStatus = heartbeat.system_status;
+        emit systemStatusChanged();
+    }
 }
 
 void Vehicle::_handleCurrentMode(mavlink_message_t& message)

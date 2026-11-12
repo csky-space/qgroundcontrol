@@ -619,6 +619,34 @@ Rectangle {
                             anchors.horizontalCenter:   parent.horizontalCenter
                             spacing:                    _margins
 
+                            function encryptionStateText(state) {
+                                switch (state) {
+                                case 0:  return qsTr("Disabled")
+                                case 1:  return qsTr("Enabled")
+                                default: return qsTr("Unknown")
+                                }
+                            }
+
+                            function encryptionStateColor(state) {
+                                switch (state) {
+                                case 1:  return qgcPal.colorGreen
+                                case 0:  return qgcPal.text
+                                default: return qgcPal.colorOrange
+                                }
+                            }
+
+                            Component.onCompleted: {
+                                if (QGroundControl.antennaController) {
+                                    QGroundControl.antennaController.updateEncryptionStatus()
+                                }
+                            }
+
+                            onVisibleChanged: {
+                                if (visible && QGroundControl.antennaController) {
+                                    QGroundControl.antennaController.updateEncryptionStatus()
+                                }
+                            }
+
                             GridLayout {
                                 id:         antennaControllerGrid
                                 columns:    2
@@ -716,6 +744,15 @@ Rectangle {
                                 }
                                 Item { width: 1; height: _margins; }
 
+                                Rectangle {
+                                    Layout.columnSpan:      2
+                                    Layout.fillWidth:       true
+                                    Layout.preferredHeight: 1
+                                    Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
+                                    Layout.bottomMargin:    ScreenTools.defaultFontPixelHeight * 0.5
+                                    color:                  qgcPal.text
+                                }
+
                                 QGCLabel {
                                     text:       qsTr("Min Angle")
                                 }
@@ -773,6 +810,197 @@ Rectangle {
                                     }
                                 }
                                 Item { width: 1; height: _margins; }
+
+                                Rectangle {
+                                    Layout.columnSpan:      2
+                                    Layout.fillWidth:       true
+                                    Layout.preferredHeight: 1
+                                    Layout.topMargin:       ScreenTools.defaultFontPixelHeight * 0.5
+                                    Layout.bottomMargin:    ScreenTools.defaultFontPixelHeight * 0.5
+                                    color:                  qgcPal.text
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+
+                                    RowLayout {
+                                        QGCLabel {
+                                            text: qsTr("RX encryption:")
+                                        }
+                                        QGCLabel {
+                                            text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
+                                            color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        QGCLabel {
+                                            text: qsTr("TX encryption:")
+                                        }
+                                        QGCLabel {
+                                            text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
+                                            color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
+                                            font.bold: true
+                                        }
+                                    }
+                                }
+
+                                QGCButton {
+                                    text:             qsTr("Refresh encryption status")
+                                    enabled:          QGroundControl.antennaController && !QGroundControl.antennaController.isBusy
+                                    onClicked:        QGroundControl.antennaController.updateEncryptionStatus()
+                                    Layout.fillWidth: true
+
+                                }
+
+
+                                QGCLabel {
+                                    text: "PIN:"
+                                }
+
+                                QGCTextField {
+                                    id:                pinField
+                                    Layout.columnSpan: 1
+                                    Layout.fillWidth:  true
+                                    text:              QGroundControl.antennaController.encryptionPin
+                                    placeholderText:   qsTr("Random")
+                                    inputMethodHints:  Qt.ImhDigitsOnly
+
+                                    onEditingFinished: QGroundControl.antennaController.encryptionPin = text
+
+                                    Connections {
+                                        target: QGroundControl.antennaController
+                                        function onEncryptionPinChanged() {
+                                            if (!pinField.activeFocus) {
+                                                pinField.text = QGroundControl.antennaController.encryptionPin
+                                            }
+                                        }
+                                    }
+                                }
+
+                                QGCButton {
+                                    text:      "Disable Encryption"
+                                    enabled:   !QGroundControl.antennaController.isBusy &&
+                                               QGroundControl.antennaController &&
+                                               QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Enabled
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (QGroundControl.antennaController) {
+                                            QGroundControl.antennaController.disableEncryption();
+                                        }
+                                    }
+                                }
+
+                                QGCButton {
+                                    text:      "Enable Encryption"
+                                    enabled:   !QGroundControl.antennaController.isBusy &&
+                                               QGroundControl.antennaController &&
+                                               QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Disabled
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (QGroundControl.antennaController) {
+                                            QGroundControl.antennaController.enableEncryption();
+                                        }
+                                    }
+                                }
+
+                                QGCButton {
+                                    text:      "Disable Antenna Encryption"
+                                    enabled:   !QGroundControl.antennaController.isBusy
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (QGroundControl.antennaController) {
+                                            QGroundControl.antennaController.disableAntennaEncryption();
+                                        }
+                                    }
+                                }
+
+                                QGCButton {
+                                    text:      "Enable Antenna Encryption"
+                                    enabled:   !QGroundControl.antennaController.isBusy
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (QGroundControl.antennaController) {
+                                            QGroundControl.antennaController.enableAntennaEncryption();
+                                        }
+                                    }
+                                }
+
+                                QGCLabel {
+                                    Layout.columnSpan: 2
+                                    text:              qsTr("Error: ") + QGroundControl.antennaController.encryptionError
+                                    visible:           QGroundControl.antennaController.encryptionError !== ""
+                                    color:             qgcPal.colorRed
+                                }
+
+                                QGCButton {
+                                    Layout.columnSpan: 2
+                                    Layout.fillWidth:  true
+                                    text: pinHistoryPanel.visible
+                                          ? qsTr("▼ PIN history")
+                                          : qsTr("▶ PIN history (%1)").arg(
+                                                QGroundControl.antennaController
+                                                  ? QGroundControl.antennaController.pinHistory.length
+                                                  : 0)
+                                    onClicked: pinHistoryPanel.visible = !pinHistoryPanel.visible
+                                }
+
+                                ColumnLayout {
+                                    id:                pinHistoryPanel
+                                    Layout.columnSpan: 2
+                                    Layout.fillWidth:  true
+                                    visible:           false
+                                    spacing:           ScreenTools.defaultFontPixelHeight * 0.25
+
+                                    Repeater {
+                                        model: QGroundControl.antennaController
+                                               ? QGroundControl.antennaController.pinHistory
+                                               : []
+
+                                        delegate: RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: _margins
+
+                                            QGCLabel {
+                                                text: (index + 1) + "."
+                                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
+                                            }
+                                            QGCLabel {
+                                                text:      modelData.isDisable ? qsTr("disable") : modelData.pin
+                                                font.bold: !modelData.isDisable
+                                                opacity:   modelData.isDisable ? 0.7 : 1.0
+                                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
+                                            }
+                                            QGCLabel {
+                                                text: modelData.statusStr
+                                                color: {
+                                                    var anyFailed = (modelData.txAttempted && !modelData.txOk)
+                                                                 || (modelData.rxAttempted && !modelData.rxOk)
+                                                    var anyOk     = (modelData.txAttempted &&  modelData.txOk)
+                                                                 || (modelData.rxAttempted &&  modelData.rxOk)
+                                                    if (!anyFailed && anyOk) return qgcPal.colorGreen
+                                                    if (anyOk)               return qgcPal.colorOrange
+                                                    return qgcPal.colorRed
+                                                }
+                                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 18
+                                            }
+                                            QGCLabel {
+                                                text:      modelData.timeStr
+                                                opacity:   0.7
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+                                    }
+
+                                    QGCLabel {
+                                        Layout.fillWidth: true
+                                        visible: QGroundControl.antennaController
+                                                 && QGroundControl.antennaController.pinHistory.length === 0
+                                        text:    qsTr("No PIN history")
+                                        opacity: 0.6
+                                    }
+                                }
                             }
                         }
                     }

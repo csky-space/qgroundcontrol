@@ -86,8 +86,10 @@ ToolStripActionList {
         GuidedActionActionList { },
         GuidedActionGripper { },
         ToolStripAction {
-            text:           qsTr("Joystick")
-            iconSource:     isSendingRC ? "/qmlimages/gamepadSwitcherActive.svg" : "/qmlimages/gamepadSwitcher.svg"
+            text:           !activeJoystick ? qsTr("No Joystick") : qsTr("Joystick")
+            iconSource:     !activeJoystick
+                                ? "/qmlimages/gamepadSwitcherError.svg"
+                                : (isSendingRC ? "/qmlimages/gamepadSwitcherActive.svg" : "/qmlimages/gamepadSwitcher.svg")
             fullColorIcon:  true
             enabled:        activeJoystick ? true : false
             onTriggered:    {

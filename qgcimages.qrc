@@ -93,6 +93,7 @@
         <file alias="Frames/Vectored6DOF.png">src/AutoPilotPlugins/APM/Images/vectored6dof-frame.png</file>
 		<file alias="gamepadSwitcher.svg">resources/joystick/gamepadSwitcher.svg</file>
 		<file alias="gamepadSwitcherActive.svg">resources/joystick/gamepadSwitcherActive.svg</file>
+		<file alias="gamepadSwitcherError.svg">resources/joystick/gamepadSwitcherError.svg</file>
 		<file alias="turbo.svg">resources/turbo/turbo.svg</file>
 		<file alias="turboActive.svg">resources/turbo/turboActive.svg</file>
         <file alias="Gears.svg">src/ui/toolbar/Images/Gears.svg</file>
@@ -211,7 +212,8 @@
         <file alias="VibrationPageIcon">src/AnalyzeView/VibrationPageIcon.png</file>
         <file alias="DataLossPageIcon">src/AnalyzeView/DataLossPageIcon.svg</file>
         <file alias="CameraTesterPageIcon">resources/gimbal/payload.svg</file>
-        <file alias="drop.svg">resources/drop/drop.svg</file>
+        <file alias="Drop.svg">resources/drop/drop.svg</file>
+        <file alias="DropError.svg">resources/drop/drop-error.svg</file>
         <file alias="crosshairIcon.svg">resources/crosshair/crosshairIcon.svg</file>
         <file alias="crosshairIconActive.svg">resources/crosshair/crosshairIconActive.svg</file>
         <file alias="return.svg">resources/return/return.svg</file>
