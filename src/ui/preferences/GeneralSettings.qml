@@ -820,29 +820,26 @@ Rectangle {
                                     color:                  qgcPal.text
                                 }
 
-                                ColumnLayout {
+                                GridLayout {
+                                    columns:    2
                                     Layout.fillWidth: true
 
-                                    RowLayout {
-                                        QGCLabel {
-                                            text: qsTr("RX encryption:")
-                                        }
-                                        QGCLabel {
-                                            text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
-                                            color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
-                                            font.bold: true
-                                        }
+                                    QGCLabel {
+                                        text: qsTr("RX encryption (GCS):")
+                                    }
+                                    QGCLabel {
+                                        text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
+                                        color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
+                                        font.bold: true
                                     }
 
-                                    RowLayout {
-                                        QGCLabel {
-                                            text: qsTr("TX encryption:")
-                                        }
-                                        QGCLabel {
-                                            text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
-                                            color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
-                                            font.bold: true
-                                        }
+                                    QGCLabel {
+                                        text: qsTr("TX encryption (Vehicle):")
+                                    }
+                                    QGCLabel {
+                                        text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
+                                        color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
+                                        font.bold: true
                                     }
                                 }
 
@@ -851,7 +848,6 @@ Rectangle {
                                     enabled:          QGroundControl.antennaController && !QGroundControl.antennaController.isBusy
                                     onClicked:        QGroundControl.antennaController.updateEncryptionStatus()
                                     Layout.fillWidth: true
-
                                 }
 
 
@@ -864,7 +860,7 @@ Rectangle {
                                     Layout.columnSpan: 1
                                     Layout.fillWidth:  true
                                     text:              QGroundControl.antennaController.encryptionPin
-                                    placeholderText:   qsTr("Random")
+                                    placeholderText:   qsTr("Random 5-digit code")
                                     inputMethodHints:  Qt.ImhDigitsOnly
 
                                     onEditingFinished: QGroundControl.antennaController.encryptionPin = text
@@ -880,10 +876,11 @@ Rectangle {
                                 }
 
                                 QGCButton {
-                                    text:      "Disable Encryption"
-                                    enabled:   !QGroundControl.antennaController.isBusy &&
-                                               QGroundControl.antennaController &&
-                                               QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Enabled
+                                    text:             "Disable Encryption"
+                                    enabled:          !QGroundControl.antennaController.isBusy &&
+                                                      QGroundControl.antennaController &&
+                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Enabled &&
+                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Enabled
                                     Layout.fillWidth: true
                                     onClicked: {
                                         if (QGroundControl.antennaController) {
@@ -893,10 +890,11 @@ Rectangle {
                                 }
 
                                 QGCButton {
-                                    text:      "Enable Encryption"
-                                    enabled:   !QGroundControl.antennaController.isBusy &&
-                                               QGroundControl.antennaController &&
-                                               QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Disabled
+                                    text:             "Enable Encryption"
+                                    enabled:          !QGroundControl.antennaController.isBusy &&
+                                                      QGroundControl.antennaController &&
+                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Disabled &&
+                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Disabled
                                     Layout.fillWidth: true
                                     onClicked: {
                                         if (QGroundControl.antennaController) {
@@ -906,32 +904,55 @@ Rectangle {
                                 }
 
                                 QGCButton {
-                                    text:      "Disable Antenna Encryption"
-                                    enabled:   !QGroundControl.antennaController.isBusy
+                                    text:             "Disable Transmitter Encryption"
+                                    enabled:          !QGroundControl.antennaController.isBusy &&
+                                                      QGroundControl.antennaController &&
+                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Enabled
                                     Layout.fillWidth: true
                                     onClicked: {
                                         if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.disableAntennaEncryption();
+                                            QGroundControl.antennaController.disableTxEncryption();
                                         }
                                     }
                                 }
 
                                 QGCButton {
-                                    text:      "Enable Antenna Encryption"
-                                    enabled:   !QGroundControl.antennaController.isBusy
+                                    text:             "Enable Transmitter Encryption"
+                                    enabled:          !QGroundControl.antennaController.isBusy &&
+                                                      QGroundControl.antennaController &&
+                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Disabled
                                     Layout.fillWidth: true
                                     onClicked: {
                                         if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.enableAntennaEncryption();
+                                            QGroundControl.antennaController.enableTxEncryption();
                                         }
                                     }
                                 }
 
-                                QGCLabel {
-                                    Layout.columnSpan: 2
-                                    text:              qsTr("Error: ") + QGroundControl.antennaController.encryptionError
-                                    visible:           QGroundControl.antennaController.encryptionError !== ""
-                                    color:             qgcPal.colorRed
+                                QGCButton {
+                                    text:             "Disable Receiver Encryption"
+                                    enabled:          !QGroundControl.antennaController.isBusy &&
+                                                      QGroundControl.antennaController &&
+                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Enabled
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (QGroundControl.antennaController) {
+                                            QGroundControl.antennaController.disableRxEncryption();
+                                        }
+                                    }
+                                }
+
+                                QGCButton {
+                                    text:             "Enable Receiver Encryption"
+                                    enabled:          !QGroundControl.antennaController.isBusy &&
+                                                      QGroundControl.antennaController &&
+                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Disabled
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (QGroundControl.antennaController) {
+                                            QGroundControl.antennaController.enableRxEncryption();
+                                        }
+                                    }
                                 }
 
                                 QGCButton {

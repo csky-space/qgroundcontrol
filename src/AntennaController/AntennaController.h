@@ -34,7 +34,6 @@ public:
     Q_PROPERTY(qint32  currentAngle                 READ currentAngle         WRITE setCurrentAngle      NOTIFY currentAngleChanged)
     Q_PROPERTY(qint32  currentAntenna               READ currentAntenna       WRITE setCurrentAntenna    NOTIFY currentAntennaChanged)
     Q_PROPERTY(QString encryptionPin                READ encryptionPin        WRITE setEncryptionPin     NOTIFY encryptionPinChanged)
-    Q_PROPERTY(QString encryptionError              READ encryptionError                                 NOTIFY encryptionErrorChanged)
 
     Q_PROPERTY(EncryptionState rxEncryptionState    READ rxEncryptionState                               NOTIFY rxEncryptionStateChanged)
     Q_PROPERTY(EncryptionState txEncryptionState    READ txEncryptionState                               NOTIFY txEncryptionStateChanged)
@@ -56,13 +55,11 @@ public:
 
     Q_INVOKABLE void disableEncryption ();
     Q_INVOKABLE void enableEncryption  ();
-
-    Q_INVOKABLE void disableAntennaEncryption ();
-    Q_INVOKABLE void enableAntennaEncryption  ();
-
+    Q_INVOKABLE void disableRxEncryption ();
+    Q_INVOKABLE void enableRxEncryption  ();
+    Q_INVOKABLE void disableTxEncryption ();
+    Q_INVOKABLE void enableTxEncryption  ();
     Q_INVOKABLE void updateEncryptionStatus();
-
-    // void onAuthRequired(QNetworkReply* reply, QAuthenticator* authenticator);
 
 public:
     AntennaController(QGCApplication* app, QGCToolbox* toolbox);
@@ -80,7 +77,6 @@ public:
     qint32  currentAngle      () const;
     qint32  currentAntenna    () const;
     QString encryptionPin     () const;
-    QString encryptionError   () const;
 
     EncryptionState rxEncryptionState () const;
     EncryptionState txEncryptionState () const;
@@ -103,9 +99,9 @@ private:
 
     QNetworkRequest _createRequest(const QString& apiAddress);
 
-    bool _parseActiveProfile(const QByteArray& response, qint32& outId, QString& outError);
-    bool _isTxEncryptionResponseOk(const QByteArray& response, QString& outError);
-    bool _isRxEncryptionResponseOk(const QByteArray& response, QString& outError);
+    bool _parseActiveProfile(const QByteArray& response, qint32& outId);
+    bool _isTxEncryptionResponseOk(const QByteArray& response);
+    bool _isRxEncryptionResponseOk(const QByteArray& response);
     EncryptionState _parseTxEncryptionState(const QByteArray& response);
     EncryptionState _parseRxEncryptionState(const QByteArray& response);
 
@@ -129,7 +125,6 @@ signals:
     void currentAngleChanged      ();
     void currentAntennaChanged    ();
     void encryptionPinChanged     ();
-    void encryptionErrorChanged   ();
     void rxEncryptionStateChanged ();
     void txEncryptionStateChanged ();
     void pinHistoryChanged        ();
@@ -156,13 +151,12 @@ private:
     qint32  _currentAntenna  = -1;
     qint32  _currentAngle    = 0;
     QString _encryptionPin   = "";
-    QString _encryptionError = "";
 
     EncryptionState _rxEncryptionState = EncryptionState::Undefined;
     EncryptionState _txEncryptionState = EncryptionState::Undefined;
 
     QTimer _encryptionStatusUpdateTimer;
-    static inline const int _encryptionStatusUpdateDelayMs = 3000;
+    static inline const int _encryptionStatusUpdateDelayMs = 12000;
 
     struct PinHistoryEntry {
         QString   pin;
@@ -173,7 +167,7 @@ private:
         bool      rxOk        = false;
     };
     QList<PinHistoryEntry> _pinHistory;
-    static const int       _pinHistoryMaxSize = 10;
+    static const int       _pinHistoryMaxSize = 20;
 
     static const char* _settingsGroup;
     static const char* _addressKey;

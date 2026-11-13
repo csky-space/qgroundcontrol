@@ -76,11 +76,13 @@ AnalyzePage {
 
                         QGCLabel {
                             text: qsTr("Transport:")
+                            Layout.preferredWidth: 0
                         }
                         QGCComboBox {
                             id:                transportCombo
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             enabled:           !QGroundControl.dataLossTester.connected
 
                             model: [
@@ -108,10 +110,12 @@ AnalyzePage {
 
                         QGCLabel {
                             text: qsTr("Address:")
+                            Layout.preferredWidth: 0
                         }
                         QGCTextField {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             text:              QGroundControl.dataLossTester.address
                             placeholderText:   "127.0.0.1"
                             enabled:           !QGroundControl.dataLossTester.connected
@@ -121,10 +125,12 @@ AnalyzePage {
 
                         QGCLabel {
                             text: qsTr("Port:")
+                            Layout.preferredWidth: 0
                         }
                         QGCTextField {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             text:              QGroundControl.dataLossTester.port
                             placeholderText:   "9000"
                             enabled:           !QGroundControl.dataLossTester.connected
@@ -136,10 +142,12 @@ AnalyzePage {
 
                         QGCLabel {
                             text: qsTr("Packets per test:")
+                            Layout.preferredWidth: 0
                         }
                         QGCTextField {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             text:              QGroundControl.dataLossTester.packetsPerTest
                             placeholderText:   "10000"
                             enabled:           !QGroundControl.dataLossTester.connected
@@ -151,10 +159,12 @@ AnalyzePage {
 
                         QGCLabel {
                             text: qsTr("Send interval (ms):")
+                            Layout.preferredWidth: 0
                         }
                         QGCTextField {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             text:              QGroundControl.dataLossTester.sendInterval
                             placeholderText:   "20"
                             enabled:           !QGroundControl.dataLossTester.connected
@@ -188,11 +198,13 @@ AnalyzePage {
 
                         QGCLabel {
                             text:    qsTr("Wait interval (ms):")
+                            Layout.preferredWidth: 0
                             visible: QGroundControl.dataLossTester.shouldWait === true
                         }
                         QGCTextField {
                             Layout.columnSpan:  1
                             Layout.fillWidth:   true
+                            Layout.preferredWidth: 0
                             text:               QGroundControl.dataLossTester.waitInterval
                             placeholderText:    "200"
                             enabled:            !QGroundControl.dataLossTester.connected
@@ -206,6 +218,7 @@ AnalyzePage {
                         QGCButton {
                             Layout.columnSpan:  1
                             Layout.fillWidth:   true
+                            Layout.preferredWidth: 0
                             text:               qsTr("Start Test")
                             onClicked:          QGroundControl.dataLossTester.startTest()
                             enabled:            !QGroundControl.dataLossTester.connected
@@ -214,6 +227,7 @@ AnalyzePage {
                         QGCButton {
                             Layout.columnSpan:  1
                             Layout.fillWidth:   true
+                            Layout.preferredWidth: 0
                             text:               qsTr("Stop Test")
                             onClicked:          QGroundControl.dataLossTester.stopTest()
                             enabled:            QGroundControl.dataLossTester.connected
@@ -352,11 +366,13 @@ AnalyzePage {
 
                         QGCLabel {
                             Layout.columnSpan: 1
-                            text: qsTr("Zero filled packet chance (percent):")
+                            text: qsTr("Zero fill chance:")
+                            Layout.preferredWidth: 0
                         }
                         QGCTextField {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             text:              QGroundControl.dataLossTester.zeroFilledPacketChance * 100
                             placeholderText:   "50.0"
                             enabled:           !QGroundControl.dataLossTester.connected
@@ -374,10 +390,12 @@ AnalyzePage {
                         QGCLabel {
                             Layout.columnSpan: 1
                             text: qsTr("FTP Payload Size:")
+                            Layout.preferredWidth: 0
                         }
                         QGCTextField {
                             Layout.columnSpan: 1
                             Layout.fillWidth:  true
+                            Layout.preferredWidth: 0
                             text:              QGroundControl.dataLossTester.ftpPayloadSize
                             placeholderText:   "251"
                             enabled:           !QGroundControl.dataLossTester.connected

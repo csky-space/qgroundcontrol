@@ -282,104 +282,17 @@ void AntennaController::resetConfiguration() {
     _saveSettings();
 }
 
-void AntennaController::enableEncryption() {
-    if (_isBusy) {
-        qCDebug(AntennaControllerLog) << "Can not enable encryption. Antenna controller is busy.";
-        return;
-    }
-
-    const QString pinString = _getPIN();
-    if (pinString == "") {
-        qCWarning(AntennaControllerLog) << "invalid PIN:" << _encryptionPin;
-        return;
-    }
-
-    _sendGetCommand("api/v1/rx/profiles", [this, pinString](const QByteArray& response) {
-        QString uiError = "";
-        qint32 profileId = 0;
-        if (!_parseActiveProfile(response, profileId, uiError)) {
-            _encryptionError = uiError;
-            emit encryptionErrorChanged();
-            return;
-        }
-
-        qCDebug(AntennaControllerLog) << "RX profiles: active_profile =" << profileId;
-
-        QJsonObject txRequest;
-        txRequest["key_type"]   = 0;
-        txRequest["aes_action"] = 3;
-        txRequest["key"]        = pinString;
-
-        const QByteArray txBuffer = QJsonDocument(txRequest).toJson(QJsonDocument::Compact);
-
-        qCDebug(AntennaControllerLog) << "Enabling TX encryption. key_type: 0, aes_action: 3";
-
-        _sendPatchCommand("api/v1/tx/encryption", txBuffer, [this, pinString, profileId](const QByteArray& txResponse) {
-            QString error = "";
-            if (!_isTxEncryptionResponseOk(txResponse, error)) {
-                _encryptionError = error;
-                emit encryptionErrorChanged();
-                return;
-            }
-
-            qCDebug(AntennaControllerLog) << "TX encryption accepted. Applying same PIN to RX profile...";
-
-            QJsonObject rxRequest;
-            rxRequest["key_type"]   = 0;
-            rxRequest["aes_action"] = 3;
-            rxRequest["key"]        = pinString;
-
-            const QByteArray rxBuffer = QJsonDocument(rxRequest).toJson(QJsonDocument::Compact);
-            const QString rxApi = QStringLiteral("api/v1/rx/profiles/%1/encryption").arg(profileId);
-
-            qCDebug(AntennaControllerLog) << "Enabling RX profile encryption. profile_id:" << profileId;
-
-            _sendPatchCommand(rxApi, rxBuffer, [this, pinString](const QByteArray& rxResponse) {
-                QString error = "";
-                if (!_isRxEncryptionResponseOk(rxResponse, error)) {
-                    _encryptionError = error;
-                    emit encryptionErrorChanged();
-                    _addPinToHistory(pinString, true, true, true, false);
-                    return;
-                }
-
-                qCDebug(AntennaControllerLog) << "Encryption enabled on TX and RX. PIN:" << pinString;
-
-                _encryptionError = "";
-                emit encryptionErrorChanged();
-
-                _addPinToHistory(pinString, true, true, true, true);
-
-                _scheduleEncryptionStatusUpdate();
-
-            }, [this, pinString](const QString& error) {
-                _encryptionError = "rx patch request error: " + error;
-                emit encryptionErrorChanged();
-                _addPinToHistory(pinString, true, true, true, false);
-            });
-        }, [this, pinString](const QString& error) {
-            _encryptionError = "tx patch request error: " + error;
-            emit encryptionErrorChanged();
-            _addPinToHistory(pinString, true, false, false, false);
-        });
-    }, [this](const QString& error) {
-        _encryptionError = "Error receiving rx profiles: " + error;
-        emit encryptionErrorChanged();
-    });
-}
-
 void AntennaController::disableEncryption() {
     if (_isBusy) {
         qCDebug(AntennaControllerLog) << "Can not disable encryption. Antenna controller is busy.";
         return;
     }
 
-    _sendGetCommand("api/v1/rx/profiles", [this](const QByteArray& response) {
-        QString uiError = "";
+    const QString profilesApi = "api/v1/rx/profiles";
+
+    _sendGetCommand(profilesApi, [this](const QByteArray& response) {
         qint32 profileId = 0;
-        if (!_parseActiveProfile(response, profileId, uiError)) {
-            _encryptionError = uiError;
-            emit encryptionErrorChanged();
+        if (!_parseActiveProfile(response, profileId)) {
             return;
         }
 
@@ -390,15 +303,13 @@ void AntennaController::disableEncryption() {
         txRequest["aes_action"] = 1;
         txRequest["key"]        = "";
 
+        const QString txApi = "api/v1/tx/encryption";
         const QByteArray txBuffer = QJsonDocument(txRequest).toJson(QJsonDocument::Compact);
 
         qCDebug(AntennaControllerLog) << "Disabling TX encryption. aes_action: 1";
 
-        _sendPatchCommand("api/v1/tx/encryption", txBuffer, [this, profileId](const QByteArray& txResponse) {
-            QString error = "";
-            if (!_isTxEncryptionResponseOk(txResponse, error)) {
-                _encryptionError = error;
-                emit encryptionErrorChanged();
+        _sendPatchCommand(txApi, txBuffer, [this, profileId](const QByteArray& txResponse) {
+            if (!_isTxEncryptionResponseOk(txResponse)) {
                 _addPinToHistory(QStringLiteral("disable"), true, false, false, false);
                 return;
             }
@@ -414,51 +325,92 @@ void AntennaController::disableEncryption() {
             qCDebug(AntennaControllerLog) << "Disabling RX profile encryption. profile_id:" << profileId;
 
             _sendPatchCommand(rxApi, rxBuffer, [this](const QByteArray& rxResponse) {
-                QString error = "";
-                if (!_isRxEncryptionResponseOk(rxResponse, error)) {
-                    _encryptionError = error;
-                    emit encryptionErrorChanged();
+                if (!_isRxEncryptionResponseOk(rxResponse)) {
                     _addPinToHistory(QStringLiteral("disable"), true, true, true, false);
                     return;
                 }
 
-                qCDebug(AntennaControllerLog) << "Encryption disabled on TX and RX.";
-
-                _encryptionError = "";
-                emit encryptionErrorChanged();
-
                 _addPinToHistory(QStringLiteral("disable"), true, true, true, true);
-
                 _scheduleEncryptionStatusUpdate();
 
-            }, [this](const QString& error) {
-                _encryptionError = "rx patch request error: " + error;
-                emit encryptionErrorChanged();
+                qCDebug(AntennaControllerLog) << "Encryption disabled on TX and RX.";
+                qgcApp()->showAppSuccessNotification(tr("Encryption Settings"), tr("Encryption disabled on Transmitter and Receiver. Waiting for reboot."));
+            }, [this, rxApi](const QString& error) {
                 _addPinToHistory(QStringLiteral("disable"), true, true, true, false);
+                qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(rxApi).arg(error));
             });
-        }, [this](const QString& error) {
-              _encryptionError = "tx patch request error: " + error;
-              emit encryptionErrorChanged();
-              _addPinToHistory(QStringLiteral("disable"), true, false, false, false);
+        }, [this, txApi](const QString& error) {
+            _addPinToHistory(QStringLiteral("disable"), true, false, false, false);
+            qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(txApi).arg(error));
         });
-    }, [this](const QString& error) {
-        _encryptionError = "Error receiving rx profiles: " + error;
-        emit encryptionErrorChanged();
+    }, [profilesApi](const QString& error) {
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 get request error: %2").arg(profilesApi).arg(error));
     });
 }
 
-void AntennaController::disableAntennaEncryption (){
+void AntennaController::enableEncryption() {
+    if (_isBusy) {
+        qCDebug(AntennaControllerLog) << "Can not enable encryption. Antenna controller is busy.";
+        return;
+    }
+
+    const QString pinString = _getPIN();
+    if (pinString == "") {
+        qCWarning(AntennaControllerLog) << "invalid PIN:" << _encryptionPin;
+        return;
+    }
+
+    const QString profilesApi = "api/v1/rx/profiles";
+
+    _sendGetCommand(profilesApi, [this, pinString](const QByteArray& response) {
+        qint32 profileId = 0;
+        if (!_parseActiveProfile(response, profileId)) {
+            return;
+        }
+
+        qCDebug(AntennaControllerLog) << "RX profiles: active_profile =" << profileId;
+
+        qCDebug(AntennaControllerLog) << "Enabling encryption. key_type: 0, aes_action: 2";
+
+        QJsonObject rxRequest;
+        rxRequest["key_type"]   = 0;
+        rxRequest["aes_action"] = 2;
+        rxRequest["key"]        = pinString;
+
+        const QByteArray rxBuffer = QJsonDocument(rxRequest).toJson(QJsonDocument::Compact);
+        const QString rxApi = QStringLiteral("api/v1/rx/profiles/%1/encryption").arg(profileId);
+
+        _sendPatchCommand(rxApi, rxBuffer, [this, pinString](const QByteArray& rxResponse) {
+            if (!_isRxEncryptionResponseOk(rxResponse)) {
+                _addPinToHistory(pinString, true, false, true, false);
+                return;
+            }
+
+            _addPinToHistory(pinString, true, true, true, true);
+            _scheduleEncryptionStatusUpdate();
+
+            qCDebug(AntennaControllerLog) << "Encryption enabled on TX and RX. PIN:" << pinString;
+            qgcApp()->showAppSuccessNotification(tr("Encryption Settings"), tr("Encryption PIN %1 set on Transmitter and Receiver. Waiting for reboot.").arg(pinString));
+        }, [this, pinString, rxApi](const QString& error) {
+            _addPinToHistory(pinString, true, false, true, false);
+            qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(rxApi).arg(error));
+        });
+    }, [profilesApi](const QString& error) {
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 get request error: %2").arg(profilesApi).arg(error));
+    });
+}
+
+void AntennaController::disableRxEncryption (){
     if (_isBusy) {
         qCDebug(AntennaControllerLog) << "Can not disable encryption. Antenna controller is busy.";
         return;
     }
 
-    _sendGetCommand("api/v1/rx/profiles", [this](const QByteArray& response) {
-        QString uiError = "";
+    const QString profilesApi = "api/v1/rx/profiles";
+
+    _sendGetCommand(profilesApi, [this](const QByteArray& response) {
         qint32 profileId = 0;
-        if (!_parseActiveProfile(response, profileId, uiError)) {
-            _encryptionError = uiError;
-            emit encryptionErrorChanged();
+        if (!_parseActiveProfile(response, profileId)) {
             return;
         }
 
@@ -475,35 +427,26 @@ void AntennaController::disableAntennaEncryption (){
         qCDebug(AntennaControllerLog) << "Disabling RX profile encryption. profile_id:" << profileId;
 
         _sendPatchCommand(rxApi, rxBuffer, [this](const QByteArray& rxResponse) {
-            QString error = "";
-            if (!_isRxEncryptionResponseOk(rxResponse, error)) {
-                _encryptionError = error;
-                emit encryptionErrorChanged();
+            if (!_isRxEncryptionResponseOk(rxResponse)) {
                 _addPinToHistory(QStringLiteral("disable"), false, false, true, false);
                 return;
             }
 
-            qCDebug(AntennaControllerLog) << "Encryption disabled on RX.";
-
-            _encryptionError = "";
-            emit encryptionErrorChanged();
-
             _addPinToHistory(QStringLiteral("disable"), false, false, true, true);
-
             _scheduleEncryptionStatusUpdate();
 
-        }, [this](const QString& error) {
-            _encryptionError = "rx patch request error: " + error;
-            emit encryptionErrorChanged();
+            qCDebug(AntennaControllerLog) << "Encryption disabled on RX.";
+            qgcApp()->showAppSuccessNotification(tr("Encryption Settings"), tr("Encryption disabled for Receiver. Waiting for reboot."));
+        }, [this, rxApi](const QString& error) {
             _addPinToHistory(QStringLiteral("disable"), false, false, true, false);
+            qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(rxApi).arg(error));
         });
-    }, [this](const QString& error) {
-        _encryptionError = "Error receiving rx profiles: " + error;
-        emit encryptionErrorChanged();
+    }, [profilesApi](const QString& error) {
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 get request error: %2").arg(profilesApi).arg(error));
     });
 }
 
-void AntennaController::enableAntennaEncryption  (){
+void AntennaController::enableRxEncryption() {
     if (_isBusy) {
         qCDebug(AntennaControllerLog) << "Can not enable encryption. Antenna controller is busy.";
         return;
@@ -515,12 +458,11 @@ void AntennaController::enableAntennaEncryption  (){
         return;
     }
 
-    _sendGetCommand("api/v1/rx/profiles", [this, pinString](const QByteArray& response) {
-        QString uiError = "";
+    const QString profilesApi = "api/v1/rx/profiles";
+
+    _sendGetCommand(profilesApi, [this, pinString](const QByteArray& response) {
         qint32 profileId = 0;
-        if (!_parseActiveProfile(response, profileId, uiError)) {
-            _encryptionError = uiError;
-            emit encryptionErrorChanged();
+        if (!_parseActiveProfile(response, profileId)) {
             return;
         }
 
@@ -537,31 +479,96 @@ void AntennaController::enableAntennaEncryption  (){
         qCDebug(AntennaControllerLog) << "Enabling RX profile encryption. profile_id:" << profileId;
 
         _sendPatchCommand(rxApi, rxBuffer, [this, pinString](const QByteArray& rxResponse) {
-            QString error = "";
-            if (!_isRxEncryptionResponseOk(rxResponse, error)) {
-                _encryptionError = error;
-                emit encryptionErrorChanged();
+            if (!_isRxEncryptionResponseOk(rxResponse)) {
                 _addPinToHistory(pinString, false, false, true, false);
                 return;
             }
 
-            qCDebug(AntennaControllerLog) << "Encryption enabled on RX. PIN:" << pinString;
-
-            _encryptionError = "";
-            emit encryptionErrorChanged();
-
             _addPinToHistory(pinString, false, false, true, true);
-
             _scheduleEncryptionStatusUpdate();
 
-        }, [this, pinString](const QString& error) {
-            _encryptionError = "rx patch request error: " + error;
-            emit encryptionErrorChanged();
+            qCDebug(AntennaControllerLog) << "Encryption enabled on RX. PIN:" << pinString;
+            qgcApp()->showAppSuccessNotification(tr("Encryption Settings"), tr("Encryption PIN %1 set for Receiver. Waiting for reboot.").arg(pinString));
+        }, [this, pinString, rxApi](const QString& error) {
             _addPinToHistory(pinString, false, false, true, false);
+            qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(rxApi).arg(error));
         });
-    }, [this](const QString& error) {
-        _encryptionError = "Error receiving rx profiles: " + error;
-        emit encryptionErrorChanged();
+    }, [profilesApi](const QString& error) {
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 get request error: %2").arg(profilesApi).arg(error));
+    });
+}
+
+
+void AntennaController::disableTxEncryption() {
+    if (_isBusy) {
+        qCDebug(AntennaControllerLog) << "Can not disable encryption. Antenna controller is busy.";
+        return;
+    }
+
+    QJsonObject txRequest;
+    txRequest["key_type"]   = 0;
+    txRequest["aes_action"] = 1;
+    txRequest["key"]        = "";
+
+    const QByteArray txBuffer = QJsonDocument(txRequest).toJson(QJsonDocument::Compact);
+    const QString txApi = QStringLiteral("api/v1/tx/encryption");
+
+    qCDebug(AntennaControllerLog) << "Disabling TX encryption.";
+
+    _sendPatchCommand(txApi, txBuffer, [this](const QByteArray& txResponse) {
+        if (!_isTxEncryptionResponseOk(txResponse)) {
+            _addPinToHistory(QStringLiteral("disable"), true, false, false, false);
+            return;
+        }
+
+        _addPinToHistory(QStringLiteral("disable"), true, true, false, false);
+        _scheduleEncryptionStatusUpdate();
+
+        qCDebug(AntennaControllerLog) << "Encryption disabled on TX.";
+        qgcApp()->showAppSuccessNotification(tr("Encryption Settings"), tr("Encryption disabled for Transmitter. Waiting for reboot."));
+
+    }, [this, txApi](const QString& error) {
+        _addPinToHistory(QStringLiteral("disable"), true, false, false, false);
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(txApi).arg(error));
+    });
+}
+
+void AntennaController::enableTxEncryption  (){
+    if (_isBusy) {
+        qCDebug(AntennaControllerLog) << "Can not enable encryption. Antenna controller is busy.";
+        return;
+    }
+
+    const QString pinString = _getPIN();
+    if (pinString == "") {
+        qCWarning(AntennaControllerLog) << "invalid PIN:" << _encryptionPin;
+        return;
+    }
+
+    QJsonObject txRequest;
+    txRequest["key_type"]   = 0;
+    txRequest["aes_action"] = 3;
+    txRequest["key"]        = pinString;
+
+    const QByteArray txBuffer = QJsonDocument(txRequest).toJson(QJsonDocument::Compact);
+    const QString txApi = QStringLiteral("api/v1/tx/encryption");
+
+    qCDebug(AntennaControllerLog) << "Enabling TX profile encryption.";
+
+    _sendPatchCommand(txApi, txBuffer, [this, pinString](const QByteArray& txResponse) {
+        if (!_isTxEncryptionResponseOk(txResponse)) {
+            _addPinToHistory(pinString, true, false, false, false);
+            return;
+        }
+
+        _addPinToHistory(pinString, true, true, false, false);
+        _scheduleEncryptionStatusUpdate();
+
+        qCDebug(AntennaControllerLog) << "Encryption enabled on TX. PIN:" << pinString;
+        qgcApp()->showAppSuccessNotification(tr("Encryption Settings"), tr("Encryption PIN %1 set for Receiver. Waiting for reboot.").arg(pinString));
+    }, [this, pinString, txApi](const QString& error) {
+        _addPinToHistory(pinString, true, false, false, false);
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("%1 patch request error: %2").arg(txApi).arg(error));
     });
 }
 
@@ -593,19 +600,6 @@ void AntennaController::updateEncryptionStatus() {
         });
     });
 }
-
-// void AntennaController::onAuthRequired(QNetworkReply* reply, QAuthenticator* authenticator) {
-//     qCDebug(AntennaControllerLog) << "auth event fallback";
-//     qCDebug(AntennaControllerLog) << "realm" << authenticator->realm();
-
-//     if (!authenticator->user().isEmpty()) {
-//         qCDebug(AntennaControllerLog) << "wrong user or password" << authenticator->user() << " " << authenticator->password();
-//         return;
-//     }
-
-//     authenticator->setUser("Operator");
-//     authenticator->setPassword("167124");
-// }
 
 QString AntennaController::address() const {
     return _address;
@@ -645,10 +639,6 @@ qint32 AntennaController::currentAntenna() const {
 
 QString AntennaController::encryptionPin() const {
     return _encryptionPin;
-}
-
-QString AntennaController::encryptionError() const {
-    return _encryptionError;
 }
 
 AntennaController::EncryptionState AntennaController::rxEncryptionState () const {
@@ -811,12 +801,12 @@ QNetworkRequest AntennaController::_createRequest(const QString& apiAddress) {
     return request;
 }
 
-bool AntennaController::_parseActiveProfile(const QByteArray& response, qint32& outId, QString& outError) {
+bool AntennaController::_parseActiveProfile(const QByteArray& response, qint32& outId) {
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(response, &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
         qCWarning(AntennaControllerLog) << "RX profiles: failed to parse response:" << parseError.errorString() << "raw:" << response;
-        outError = "rx profiles api: failed to parse response";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("rx/profiles: Failed to parse response."));
         return false;
     }
 
@@ -828,7 +818,7 @@ bool AntennaController::_parseActiveProfile(const QByteArray& response, qint32& 
             << "request_id:" << root.value(QStringLiteral("request_id")).toString()
             << "code:"       << error.value(QStringLiteral("code")).toString()
             << "message:"    << error.value(QStringLiteral("message")).toString();
-        outError = "rx profiles api: returned not 'ok'";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("rx/profiles: returned not 'ok'."));
         return false;
     }
 
@@ -836,7 +826,7 @@ bool AntennaController::_parseActiveProfile(const QByteArray& response, qint32& 
     const QJsonValue profileValue = data.value(QStringLiteral("active_profile"));
     if (!profileValue.isDouble()) {
         qCWarning(AntennaControllerLog) << "RX profiles: 'active_profile' missing or not a number";
-        outError = "rx profiles api: 'active_profile' missing or not a number";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("rx/profiles: 'active_profile' missing or not a number."));
         return false;
     }
 
@@ -844,7 +834,7 @@ bool AntennaController::_parseActiveProfile(const QByteArray& response, qint32& 
 
     if (profileId < 0 || profileId > 63) {
         qCWarning(AntennaControllerLog) << "RX profiles: invalid active_profile:" << profileValue.toVariant();
-        outError = QStringLiteral("rx profiles api: invalid active_profile: %1").arg(profileValue.toVariant().toString());
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("rx/profiles: invalid active_profile: %1").arg(profileValue.toVariant().toString()));
         return false;
     }
 
@@ -853,12 +843,12 @@ bool AntennaController::_parseActiveProfile(const QByteArray& response, qint32& 
     return true;
 }
 
-bool AntennaController::_isTxEncryptionResponseOk(const QByteArray& response, QString& outError) {
+bool AntennaController::_isTxEncryptionResponseOk(const QByteArray& response) {
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(response, &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
         qCWarning(AntennaControllerLog) << "TX encryption: failed to parse response:" << parseError.errorString() << "raw:" << response;
-        outError = "tx api: failed to parse response";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("tx/encryption: failed to parse response"));
         return false;
     }
 
@@ -870,7 +860,7 @@ bool AntennaController::_isTxEncryptionResponseOk(const QByteArray& response, QS
             << "request_id:" << root.value(QStringLiteral("request_id")).toString()
             << "code:"       << error.value(QStringLiteral("code")).toString()
             << "message:"    << error.value(QStringLiteral("message")).toString();
-        outError = "tx api: returned not 'ok'";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("tx/encryption: returned not 'ok'"));
         return false;
     }
 
@@ -882,12 +872,12 @@ bool AntennaController::_isTxEncryptionResponseOk(const QByteArray& response, QS
     return true;
 }
 
-bool AntennaController::_isRxEncryptionResponseOk(const QByteArray& response, QString& outError) {
+bool AntennaController::_isRxEncryptionResponseOk(const QByteArray& response) {
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(response, &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
         qCWarning(AntennaControllerLog) << "RX encryption: failed to parse response:" << parseError.errorString() << "raw:" << response;
-        outError = "rx api: failed to parse response";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("rx/profiles/encryption: failed to parse response"));
         return false;
     }
 
@@ -899,7 +889,7 @@ bool AntennaController::_isRxEncryptionResponseOk(const QByteArray& response, QS
             << "request_id:" << root.value(QStringLiteral("request_id")).toString()
             << "code:"       << error.value(QStringLiteral("code")).toString()
             << "message:"    << error.value(QStringLiteral("message")).toString();
-        outError = "rx api: returned not 'ok'";
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("rx/profiles/encryption: returned not 'ok'"));
         return false;
     }
 
@@ -1020,8 +1010,7 @@ QString AntennaController::_getPIN() {
 
     static const QRegularExpression pinRe(QStringLiteral("^[0-9]{5}$"));
     if (!pinRe.match(_encryptionPin).hasMatch()) {
-        _encryptionError = QStringLiteral("PIN must consist of exactly 5 digits, got: '%1'").arg(_encryptionPin);
-        emit encryptionErrorChanged();
+        qgcApp()->showAppErrorNotification(tr("Encryption Settings"), tr("PIN must consist of exactly 5 digits, got: '%1'").arg(_encryptionPin));
         return QString();
     }
 
