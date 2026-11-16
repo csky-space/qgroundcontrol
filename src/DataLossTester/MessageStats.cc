@@ -1,5 +1,7 @@
 #include "MessageStats.h"
 
+#include <cmath>
+
 static double percentile(const QVector<double>& sorted, double p) {
     if (sorted.isEmpty()) return 0.0;
     if (p <= 0.0) return sorted.first();

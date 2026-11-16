@@ -22,6 +22,8 @@ QGC_LOGGING_CATEGORY(FTPManagerLog, "FTPManagerLog")
 
 const char* FTPManager::mavlinkFTPScheme = "mftp";
 
+const uint32_t FTPManager::_maxBurstReadPayloadSize;
+
 FTPManager::FTPManager(Vehicle* vehicle)
     : QObject   (vehicle)
     , _vehicle  (vehicle)

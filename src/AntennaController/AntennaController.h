@@ -8,6 +8,7 @@
 #include <QVariant>
 #include <QQmlEngine>
 #include <QTimer>
+#include <QSettings>
 
 #include "QGCToolbox.h"
 
@@ -156,7 +157,7 @@ private:
     EncryptionState _txEncryptionState = EncryptionState::Undefined;
 
     QTimer _encryptionStatusUpdateTimer;
-    static inline const int _encryptionStatusUpdateDelayMs = 12000;
+    static inline const int _encryptionStatusUpdateDelayMs = 30000;
 
     struct PinHistoryEntry {
         QString   pin;

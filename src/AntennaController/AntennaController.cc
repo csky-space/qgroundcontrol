@@ -1165,7 +1165,7 @@ void AntennaController::_onSettingRequestGetAntennaID(const QByteArray& bytes) {
         return;
     }
 
-    const quint32 antennaIndex = voltageValue.toBool() ? 1u : 0u;
+    const qint32 antennaIndex = voltageValue.toBool() ? 1 : 0;
 
     qCDebug(AntennaControllerLog)
         << "Successfully received device config. voltage_5v ="

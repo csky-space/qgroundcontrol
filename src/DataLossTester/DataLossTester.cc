@@ -399,18 +399,18 @@ void DataLossTester::setToolbox(QGCToolbox *toolbox) {
     });
 
     addMessage("ENCAPSULATED_DATA", MAVLINK_MSG_ID_ENCAPSULATED_DATA, [this](mavlink_message_t& msg) {
-        constexpr uint32_t dataSize = 240;
-        uint8_t data[dataSize];
-        if (QRandomGenerator::global()->generateDouble() < _zeroFilledPacketChance) {
-            for (int i = 0; i < dataSize; i++) {
-                data[i] = 0;
-            }
-        } else {
-            for (int i = 0; i < dataSize; i++) {
-                data[i] = static_cast<uint8_t>((i * 7 + 1) & 0xFF);
-            }
-            if (data[dataSize - 1] == 0) {
-                data[dataSize - 1] = 0xA5;
+        constexpr quint32 dataSize = 240;
+        constexpr quint32 bufferSize = 253;
+        static_assert(bufferSize >= dataSize);
+
+        quint8 data[bufferSize];
+        for(quint32 i = 0; i < bufferSize; i++) {
+            data[i] = 0;
+        }
+
+        if (QRandomGenerator::global()->generateDouble() >= _zeroFilledPacketChance) {
+            for (quint32 i = 0; i < dataSize; i++) {
+                data[i] = static_cast<quint8>((i * 7 + 1) & 0xFF);
             }
         }
         mavlink_msg_encapsulated_data_pack(systemId, componentId, &msg, 0, data);
