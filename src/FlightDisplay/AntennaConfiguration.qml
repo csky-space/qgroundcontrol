@@ -39,7 +39,7 @@ ToolStripAction {
         color:  "#00000000"
         radius: 10
 
-        property int dialSize:     180;
+        property int dialSize:     ScreenTools.defaultFontPixelWidth * 30;
         property int targetAngle:  0;
         property int currentAngle: QGroundControl.antennaController ? QGroundControl.antennaController.currentAngle : 0;
         property int minAngle:     QGroundControl.antennaController ? QGroundControl.antennaController.minAngle : -180;
@@ -302,7 +302,7 @@ ToolStripAction {
                         id:                    angleInput
                         text:                  antennaDropPanel.targetAngle.toFixed(0)
                         unitsLabel:            "°"
-                        Layout.preferredWidth: 50
+                        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8;
 
                         onEditingFinished: {
                             let value = parseFloat(text) ?? 0.0;
@@ -345,7 +345,7 @@ ToolStripAction {
                         id:                    lastSentInput
                         text:                  antennaDropPanel.currentAngle.toFixed(0)
                         unitsLabel:            "°"
-                        Layout.preferredWidth: 50
+                        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8;
                         enabled:               false
                     }
                 }
@@ -430,9 +430,12 @@ ToolStripAction {
                 spacing:          8
 
                 QGCButton {
-                    text:      "Antenna BK"
-                    enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
-                    primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 0 : false
+                    text:                  "Antenna BK"
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    primary:               QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 0 : false
+
                     onClicked: {
                         if (QGroundControl.antennaController) {
                             QGroundControl.antennaController.setCurrentAntenna(0);
@@ -441,9 +444,12 @@ ToolStripAction {
                 }
 
                 QGCButton {
-                    text:      "Antenna X"
-                    enabled:   QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
-                    primary:   QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 1 : false
+                    text:                  "Antenna X"
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    primary:               QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 1 : false
+
                     onClicked: {
                         if (QGroundControl.antennaController) {
                             QGroundControl.antennaController.setCurrentAntenna(1);

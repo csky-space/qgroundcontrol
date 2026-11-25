@@ -74,15 +74,15 @@ ToolStripAction {
 
                     contentItem: ColumnLayout {
                         Image {
-                            Layout.preferredWidth:  24
+                            Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * 4
                             Layout.preferredHeight: Layout.preferredWidth
                             Layout.alignment:       Qt.AlignHCenter
-                            source:                 "qrc:/qmlimages/drop.svg"
+                            source:                 "qrc:/qmlimages/Drop.svg"
                         }
                         Text {
                             Layout.alignment:   Qt.AlignHCenter
                             font.family:        "Helvetica"
-                            font.pointSize:     8
+                            font.pointSize:     ScreenTools.defaultFontPointSize
                             color:              "#ffffff"
                             text:               _dropController.dropModesModel[index]
                         }

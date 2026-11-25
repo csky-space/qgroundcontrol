@@ -120,7 +120,7 @@ ToolStripAction {
 
         Item {
             Layout.fillWidth:  true
-            height:            16
+            height:            ScreenTools.defaultFontPixelWidth * 2
         }
 
         Rectangle {
@@ -159,29 +159,28 @@ ToolStripAction {
             }
 
             Rectangle {
-                id: compassContainer
-                x: 0
-                y: 0
-                width:  returnYaw.width
-                height: returnYaw.height
-                implicitWidth:  360
-                implicitHeight: 80
-                color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 1.0)
-                border.color: qgcPal.windowShade
-                border.width: 1
-                radius: 4
-                clip: true
+                id:             compassContainer
+                x:              0
+                y:              0
+                width:          returnYaw.width
+                height:         returnYaw.height
+                implicitWidth:  ScreenTools.defaultFontPixelWidth * 60
+                implicitHeight: ScreenTools.defaultFontPixelWidth * 12
+                color:          Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 1.0)
+                border.color:   qgcPal.windowShade
+                border.width:   1
+                radius:         4
+                clip:           true
 
                 property real pxPerDegree: 6
 
                 Canvas {
-                    id: compassCanvas
-                    x: 0
-                    y: 0
-                    width:  parent.width
-                    height: parent.height
-
-                    antialiasing: true
+                    id:             compassCanvas
+                    x:              0
+                    y:              0
+                    width:          parent.width
+                    height:         parent.height
+                    antialiasing:   true
                     renderStrategy: Canvas.Cooperative
 
                     property color tickColor:      qgcPal.text
@@ -380,7 +379,7 @@ ToolStripAction {
 
         Item {
             Layout.fillWidth:  true
-            height:            20
+            height:            ScreenTools.defaultFontPixelWidth * 3
         }
 
         RowLayout {
@@ -390,7 +389,7 @@ ToolStripAction {
                     id: targetField
                     text: returnYaw.targetCourseNormalized.toFixed(1)
                     inputMethodHints: Qt.ImhFormattedNumbersOnly
-                    Layout.preferredWidth: 80
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
 
                     onEditingFinished: {
                         const v = parseFloat(targetField.text.replace(",", "."));
@@ -417,6 +416,7 @@ ToolStripAction {
                 QGCTextField {
                     text: returnYaw.realCourse.toFixed(1) + "°"
                     enabled: false
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
                 }
             }
         }
