@@ -68,21 +68,25 @@ public:
 
     virtual void setToolbox(QGCToolbox *toolbox);
 
-    Q_PROPERTY(int             status          READ status          NOTIFY statusChanged)
-    Q_PROPERTY(QVariantList    signalsModel    READ signalsModel    NOTIFY signalsModelChanged)
-    Q_PROPERTY(QStringList     dataKeys        READ dataKeys        NOTIFY dataKeysChanged)
-    Q_PROPERTY(QStringList     dataValues      READ dataValues      NOTIFY dataValuesChanged)
-    Q_PROPERTY(quint16         port            READ port            NOTIFY portChanged)
-    Q_PROPERTY(bool            hasDistance     READ hasDistance     NOTIFY distanceChanged)
-    Q_PROPERTY(float           distance        READ distance        NOTIFY distanceChanged)
+    Q_PROPERTY(int             status            READ status            NOTIFY statusChanged)
+    Q_PROPERTY(QVariantList    signalsModel      READ signalsModel      NOTIFY signalsModelChanged)
+    Q_PROPERTY(QStringList     dataKeys          READ dataKeys          NOTIFY dataKeysChanged)
+    Q_PROPERTY(QStringList     dataValues        READ dataValues        NOTIFY dataValuesChanged)
+    Q_PROPERTY(quint16         port              READ port              NOTIFY portChanged)
+    Q_PROPERTY(bool            hasDistance       READ hasDistance       NOTIFY distanceChanged)
+    Q_PROPERTY(float           distance          READ distance          NOTIFY distanceChanged)
+    Q_PROPERTY(QString         forwardQuality    READ forwardQuality    NOTIFY forwardQualityChanged)
+    Q_PROPERTY(QString         reverseQuality    READ reverseQuality    NOTIFY reverseQualityChanged)
 
-    int          status       () const;
-    QVariantList signalsModel () const;
-    QStringList  dataKeys     () const;
-    QStringList  dataValues   () const;
-    quint16      port         () const;
-    bool         hasDistance  () const;
-    float        distance     () const;
+    int          status         () const;
+    QVariantList signalsModel   () const;
+    QStringList  dataKeys       () const;
+    QStringList  dataValues     () const;
+    quint16      port           () const;
+    bool         hasDistance    () const;
+    float        distance       () const;
+    QString      forwardQuality () const;
+    QString      reverseQuality () const;
 
     Q_INVOKABLE void setPort(quint16 newPort);
 
@@ -97,6 +101,8 @@ private:
     quint16             _port = 9000;
     bool                _hasDistance = false;
     float               _distance    = 0.0f;
+    QString             _forwardQuality = "";
+    QString             _reverseQuality = "";
 
     void _saveSettings();
     void _loadSettings();
@@ -118,6 +124,8 @@ signals:
     void dataValuesChanged();
     void portChanged();
     void distanceChanged();
+    void forwardQualityChanged();
+    void reverseQualityChanged();
 };
 
 #endif // C_SIGNAL_QUALITY_MONITOR_H

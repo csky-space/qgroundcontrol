@@ -319,6 +319,48 @@ Item {
             }
         }
 
+        Shortcut {
+            sequences: ["N"]
+            onActivated: {
+                if (QGroundControl.videoManager) {
+                    QGroundControl.videoManager.switchDayNight();
+                }
+            }
+        }
+
+        Shortcut {
+            sequences: ["T"]
+            onActivated: {
+                if (_activeVehicle) {
+                    _activeVehicle.setTurboModeState(!_activeVehicle.turboModeActive);
+                }
+            }
+        }
+
+        Shortcut {
+            sequences: ["C"]
+            onActivated: {
+                if (QGroundControl.videoManager) {
+                    QGroundControl.videoManager.crosshairEnabled = !QGroundControl.videoManager.crosshairEnabled;
+                }
+            }
+        }
+
+
+        Shortcut {
+            sequences: ["D"]
+            onActivated: {
+                if (_dropController) {
+                    if (_dropController.activeModeIndex === 0) {
+                        _dropController.setDropModeIndex(1);
+                    } else {
+                        _dropController.setDropModeIndex(0);
+                    }
+                }
+            }
+            property var _dropController: _activeVehicle ? _activeVehicle.dropController : null
+        }
+
         Rectangle {
             anchors.fill:         parent
             color:                "#00000000"

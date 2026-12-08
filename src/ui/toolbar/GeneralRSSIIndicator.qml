@@ -98,6 +98,22 @@ Item {
             }
         }
 
+        ColumnLayout {
+            QGCLabel {
+                font.pointSize:         ScreenTools.mediumFontPointSize * 0.8
+                color:                  qgcPal.text
+                text:                   qsTr("FQ: %1%").arg(signalQualityMonitor && signalQualityMonitor.forwardQuality !== "" ? signalQualityMonitor.forwardQuality : "-")
+                Layout.preferredWidth:  ScreenTools.defaultFontPixelHeight * 3
+            }
+
+            QGCLabel {
+                font.pointSize:         ScreenTools.mediumFontPointSize * 0.8
+                color:                  qgcPal.text
+                text:                   qsTr("RQ: %1%").arg(signalQualityMonitor && signalQualityMonitor.reverseQuality !== "" ? signalQualityMonitor.reverseQuality : "-")
+                Layout.preferredWidth:  ScreenTools.defaultFontPixelHeight * 3
+            }
+        }
+
         RowLayout {
             visible: signalQualityMonitor ? signalQualityMonitor.hasDistance : false
 

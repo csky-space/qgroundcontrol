@@ -7,12 +7,16 @@
  *
  ****************************************************************************/
 
-import QGroundControl.FlightDisplay 1.0
+import QGroundControl.FlightDisplay  1.0
+import QGroundControl.FactSystem     1.0
+import QGroundControl                1.0
 
 GuidedToolStripAction {
     text:       _guidedController.pauseTitle
     iconSource: "/res/pause-mission.svg"
-    visible:    _guidedController.showPause
+    visible:    !(QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions &&
+                  QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions.value) &&
+                _guidedController.showPause
     enabled:    _guidedController.showPause
     actionID:   _guidedController.actionPause
 }

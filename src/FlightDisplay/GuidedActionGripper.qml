@@ -7,8 +7,9 @@
  *
  ****************************************************************************/
 
-import QGroundControl.FlightDisplay 1.0
-import QGroundControl 1.0
+import QGroundControl.FlightDisplay  1.0
+import QGroundControl.FactSystem     1.0
+import QGroundControl                1.0
 
 GuidedToolStripAction {
     property var   activeVehicle:           QGroundControl.multiVehicleManager.activeVehicle 
@@ -18,7 +19,9 @@ GuidedToolStripAction {
 
     text:       "Gripper"
     iconSource: "/res/Gripper.svg"          
-    visible:    !_isVehicleArmed && _grip_enable   // in this way if the pilot it's on the ground can release the cargo without actions tool
+    visible:    !(QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions &&
+                  QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions.value) &&
+                !_isVehicleArmed && _grip_enable   // in this way if the pilot it's on the ground can release the cargo without actions tool
     enabled:    _grip_enable
     actionID:   _guidedController.actionGripper
 }

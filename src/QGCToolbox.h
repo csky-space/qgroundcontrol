@@ -52,6 +52,8 @@ class TaisyncManager;
 class MicrohardManager;
 #endif
 
+class DialogController;
+
 /// This is used to manage all of our top level services/tools
 class QGCToolbox : public QObject {
     Q_OBJECT
@@ -95,6 +97,7 @@ public:
 #if defined(QGC_GST_MICROHARD_ENABLED)
     MicrohardManager*           microhardManager        () { return _microhardManager; }
 #endif
+    DialogController*           dialogController        () { return _dialogController; }
 
 private:
     void setChildToolboxes(void);
@@ -138,6 +141,8 @@ private:
 #if defined(QGC_GST_MICROHARD_ENABLED)
     MicrohardManager*           _microhardManager       = nullptr;
 #endif
+    DialogController*           _dialogController       = nullptr;
+    
     friend class QGCApplication;
 };
 

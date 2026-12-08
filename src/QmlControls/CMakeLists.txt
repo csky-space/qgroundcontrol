@@ -39,6 +39,8 @@ add_library(QmlControls
 	CustomAction.h
 	CustomActionManager.h
 	CustomActionManager.cc
+    DialogController.h
+    DialogController.cc
 )
 
 add_custom_target(QmlControlsQml

@@ -108,6 +108,9 @@ public:
     Q_PROPERTY(QStringList rcMappingOptions             READ rcMappingOptions           NOTIFY      rcMappingOptionsChanged)
     Q_PROPERTY(QList<int> rcMappingIndexes              READ rcMappingIndexes           WRITE       setRCMappingIndexes     NOTIFY      rcMappingIndexesChanged)
     Q_PROPERTY(QList<bool> rcMappingInverses            READ rcMappingInverses          WRITE       setRCMappingInverses    NOTIFY      rcMappingInversesChanged)
+    Q_PROPERTY(QList<bool> rcMappingChecks              READ rcMappingChecks            WRITE       setRCMappingChecks      NOTIFY      rcMappingChecksChanged)
+    Q_PROPERTY(QList<qint16> rcMappingCheckMins         READ rcMappingCheckMins         WRITE       setRCMappingCheckMins   NOTIFY      rcMappingChecksChanged)
+    Q_PROPERTY(QList<qint16> rcMappingCheckMaxs         READ rcMappingCheckMaxs         WRITE       setRCMappingCheckMaxs   NOTIFY      rcMappingChecksChanged)
 
     Q_PROPERTY(int      throttleMode            READ throttleMode           WRITE setThrottleMode       NOTIFY throttleModeChanged)
     Q_PROPERTY(float    axisFrequencyHz         READ axisFrequencyHz        WRITE setAxisFrequency      NOTIFY axisFrequencyHzChanged)
@@ -130,6 +133,9 @@ public:
     Q_INVOKABLE void    startSendingRC      ();
     Q_INVOKABLE void    setRCMappingIndexes (QList<int> values);
     Q_INVOKABLE void    setRCMappingInverses(QList<bool> values);
+    Q_INVOKABLE void    setRCMappingChecks(QList<bool> values);
+    Q_INVOKABLE void    setRCMappingCheckMins(QList<qint16> values);
+    Q_INVOKABLE void    setRCMappingCheckMaxs(QList<qint16> values);
 
     void    setIsSendingRC      (bool enabled);
     bool    isSendingRC      () const;
@@ -147,6 +153,9 @@ public:
     QStringList rcMappingOptions            () { return _rcMappingOptions; }
     QList<int>  rcMappingIndexes            () { return _rcMappingIndexes; }
     QList<bool> rcMappingInverses           () { return _rcMappingInverses; }
+    QList<bool> rcMappingChecks             () { return _rcMappingChecks; }
+    QList<qint16> rcMappingCheckMins        () { return _rcMappingCheckMins; }
+    QList<qint16> rcMappingCheckMaxs        () { return _rcMappingCheckMaxs; }
 
     /// Start the polling thread which will in turn emit joystick signals
     void startPolling(Vehicle* vehicle);
@@ -213,6 +222,7 @@ signals:
     void rcMappingOptionsChanged    ();
     void rcMappingIndexesChanged    ();
     void rcMappingInversesChanged   ();
+    void rcMappingChecksChanged     ();
     void throttleModeChanged        (int mode);
     void negativeThrustChanged      (bool allowNegative);
     void exponentialChanged         (float exponential);
@@ -258,6 +268,7 @@ protected:
     void    _handleAxis             ();
     void    _handleButtons          ();
     void    _buildActionList        (Vehicle* activeVehicle);
+    qint16  _getMappedRCValue       (quint16 rcChannelIndex) const;
     void    _remapAndSendRC         ();
 
 private:
@@ -277,6 +288,8 @@ private:
 
     // Override from QThread
     virtual void run();
+
+    bool _isSafeToEnable() const;
 
 protected:
 
@@ -332,10 +345,14 @@ protected:
     static const float  _minButtonFrequencyHz;
     static const float  _maxButtonFrequencyHz;
 
+
 private:
     QStringList           _rcMappingOptions;
     QList<int>            _rcMappingIndexes;
     QList<bool>           _rcMappingInverses;
+    QList<bool>           _rcMappingChecks;
+    QList<qint16>         _rcMappingCheckMins;
+    QList<qint16>         _rcMappingCheckMaxs;
 
 private:
     static const char*  _rgFunctionSettingsKey[maxFunction];
@@ -346,6 +363,9 @@ private:
     static const char* _buttonActionRepeatKey;
     static const char* _rcMappingIndexKey;
     static const char* _rcMappingInverseKey;
+    static const char* _rcMappingCheckKey;
+    static const char* _rcMappingCheckMinKey;
+    static const char* _rcMappingCheckMaxKey;
     static const char* _throttleModeSettingsKey;
     static const char* _negativeThrustSettingsKey;
     static const char* _exponentialSettingsKey;

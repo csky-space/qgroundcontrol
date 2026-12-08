@@ -43,7 +43,7 @@ Item {
             QGCLabel {
                 text:               _requiresCalibration ? qsTr("Enable not allowed (Calibrate First)") : qsTr("Enable joystick input")
                 Layout.alignment:   Qt.AlignVCenter
-                Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 36
+                Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 42
             }
             QGCCheckBox {
                 id:             enabledSwitch
@@ -268,7 +268,7 @@ Item {
                 border.color:       qgcPal.text
                 border.width:       1
                 radius:             ScreenTools.defaultFontPixelWidth * 0.5
-                width:              axisRect.width * 2.0
+                width:              Math.max(axisRect.width * 2.0, mappingsList.implicitWidth + ScreenTools.defaultFontPixelWidth * 2)
                 height:             childrenRect.height
 
                 Connections {
@@ -306,23 +306,24 @@ Item {
                                 id:                         mappingCombo
                                 width:                      ScreenTools.defaultFontPixelWidth * 26
                                 model:                      _activeJoystick ? _activeJoystick.rcMappingOptions : []
-                                currentIndex:               _activeJoystick ? _activeJoystick.rcMappingIndexes[index] : index;
+                                currentIndex:               _activeJoystick ? _activeJoystick.rcMappingIndexes[index] : index
                                 sizeToContents:             true
                                 anchors.verticalCenter:     parent.verticalCenter
 
-                                onCurrentIndexChanged: () => {
+                                onActivated: () => {
                                     if (_activeJoystick) {
                                         let indexes = _activeJoystick.rcMappingIndexes;
                                         indexes[index] = currentIndex;
                                         _activeJoystick.setRCMappingIndexes(indexes);
                                     }
+                                    currentIndex = Qt.binding(() => _activeJoystick ? _activeJoystick.rcMappingIndexes[index] : index)
                                 }
                             }
                             AxisMonitor {
                                 id:                     theAxis
                                 anchors.verticalCenter: parent.verticalCenter
                                 height:                 ScreenTools.defaultFontPixelHeight
-                                width:                  250
+                                width:                  120
                                 narrowIndicator:        true
                                 mapped:                 true
                                 reversed:               false
@@ -337,7 +338,66 @@ Item {
                                     if (_activeJoystick) {
                                         let inverses = _activeJoystick.rcMappingInverses;
                                         inverses[index] = checked;
-                                        _activeJoystick.setRCMappingInverses(inverses);   
+                                        _activeJoystick.setRCMappingInverses(inverses);
+                                    }
+                                    checked = Qt.binding(() => _activeJoystick ? _activeJoystick.rcMappingInverses[index] : false)
+                                }
+                            }
+                            QGCCheckBox {
+                                id:                         mappingCheckCheck
+                                text:                       qsTr("ON Check")
+                                anchors.verticalCenter:     parent.verticalCenter
+                                checked:                    _activeJoystick ? _activeJoystick.rcMappingChecks[index] : false
+
+                                onClicked: {
+                                    if (_activeJoystick) {
+                                        let checks = _activeJoystick.rcMappingChecks;
+                                        checks[index] = checked;
+                                        _activeJoystick.rcMappingChecks = checks;
+                                    }
+                                }
+                            }
+                            Row {
+                                spacing:                    5
+                                enabled:                    _activeJoystick ? _activeJoystick.rcMappingChecks[index] : false
+                                anchors.verticalCenter:     parent.verticalCenter
+
+                                QGCLabel {
+                                    text:                   qsTr("Min:")
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                QGCTextField {
+                                    id:                     mappingCheckMinField
+                                    width:                  ScreenTools.defaultFontPixelWidth * 8
+                                    text:                   _activeJoystick ? _activeJoystick.rcMappingCheckMins[index] : 1000
+                                    inputMethodHints:       Qt.ImhFormattedNumbersOnly
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    onEditingFinished: {
+                                        if (_activeJoystick) {
+                                            let mins = _activeJoystick.rcMappingCheckMins;
+                                            mins[index] = parseInt(text);
+                                            _activeJoystick.rcMappingCheckMins = mins;
+                                        }
+                                    }
+                                }
+                                QGCLabel {
+                                    text:                   qsTr("Max:")
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                QGCTextField {
+                                    id:                     mappingCheckMaxField
+                                    width:                  ScreenTools.defaultFontPixelWidth * 8
+                                    text:                   _activeJoystick ? _activeJoystick.rcMappingCheckMaxs[index] : 2000
+                                    inputMethodHints:       Qt.ImhFormattedNumbersOnly
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    onEditingFinished: {
+                                        if (_activeJoystick) {
+                                            let maxs = _activeJoystick.rcMappingCheckMaxs;
+                                            maxs[index] = parseInt(text);
+                                            _activeJoystick.rcMappingCheckMaxs = maxs;
+                                        }
                                     }
                                 }
                             }

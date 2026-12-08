@@ -7,12 +7,16 @@
  *
  ****************************************************************************/
 
-import QGroundControl.FlightDisplay 1.0
+import QGroundControl.FlightDisplay  1.0
+import QGroundControl.FactSystem     1.0
+import QGroundControl                1.0
 
 GuidedToolStripAction {
     text:               _guidedController.actionListTitle
     iconSource:         "/res/action.svg"
-    visible:            _guidedController.showActionList
+    visible:            !(QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions &&
+                          QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions.value) &&
+                        _guidedController.showActionList
     enabled:            true
     actionID:           _guidedController.actionActionList
 }

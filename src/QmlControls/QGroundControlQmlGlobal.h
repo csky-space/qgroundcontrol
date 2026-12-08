@@ -129,6 +129,8 @@ public:
     Q_PROPERTY(PairingManager*      pairingManager          READ pairingManager         CONSTANT)
 #endif
 
+    Q_PROPERTY(DialogController*    dialogController        READ dialogController       CONSTANT)
+
     Q_INVOKABLE void    saveGlobalSetting       (const QString& key, const QString& value);
     Q_INVOKABLE QString loadGlobalSetting       (const QString& key, const QString& defaultValue);
     Q_INVOKABLE void    saveBoolGlobalSetting   (const QString& key, bool value);
@@ -208,6 +210,8 @@ public:
 #else
     bool                    microhardSupported  () { return false; }
 #endif
+
+    DialogController*       dialogController    () { return _dialogController; }
 
     qreal zOrderTopMost             () { return 1000; }
     qreal zOrderWidgets             () { return 100; }
@@ -292,6 +296,8 @@ private:
 #if defined(QGC_ENABLE_PAIRING)
     PairingManager*         _pairingManager         = nullptr;
 #endif
+
+    DialogController*       _dialogController       = nullptr;
 
     bool                    _skipSetupPage          = false;
     QStringList             _altitudeModeEnumString;

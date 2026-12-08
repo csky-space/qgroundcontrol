@@ -111,6 +111,14 @@ float SignalQualityMonitor::distance() const {
     return _distance;
 }
 
+QString SignalQualityMonitor::forwardQuality () const {
+    return _forwardQuality;
+}
+
+QString SignalQualityMonitor::reverseQuality () const {
+    return _reverseQuality;
+}
+
 void SignalQualityMonitor::setPort(quint16 newPort) {
     if (_port == newPort) {
         return;
@@ -166,22 +174,41 @@ void SignalQualityMonitor::_parseMessageJSON(const QByteArray& data) {
 
     _dataKeys.clear();
     _dataValues.clear();
-    for (QString key : rootObject.keys()) {
-        if (rootObject[key].isObject() || rootObject[key].isArray()) {
-            continue;
+
+    std::function<void(const QString&, const QJsonValue&)> flatten = [this, &flatten](const QString& prefix, const QJsonValue& value) {
+        if (value.isObject()) {
+            const QJsonObject obj = value.toObject();
+            for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+                const QString childKey = prefix.isEmpty() ? it.key() : prefix + "_" + it.key();
+                flatten(childKey, it.value());
+            }
+        } else if (value.isArray()) {
+            const QJsonArray arr = value.toArray();
+            for (int i = 0; i < arr.size(); ++i) {
+                const QString childKey = prefix + "_" + QString::number(i);
+                flatten(childKey, arr.at(i));
+            }
+        } else {
+            if (_dataKeys.contains(prefix)) {
+                qCDebug(SignalQualityMonitorLog) << "_parseMessageJSON: flattening caused key duplication for key:" << prefix;
+                return;
+            }
+            _dataKeys.push_back(prefix);
+            _dataValues.push_back(value.toString());
         }
-        _dataKeys.push_back(key);
-        _dataValues.push_back(rootObject[key].toString());
+    };
+
+    for (auto it = rootObject.constBegin(); it != rootObject.constEnd(); ++it) {
+        flatten(it.key(), it.value());
     }
+
     emit dataKeysChanged();
     emit dataValuesChanged();
-
 
     if (_signalsModel.size() < 2) {
         qCDebug(SignalQualityMonitorLog) << "_parseMessageJSON: SignalQualityMonitor is not initialized properly";
         return;
     }
-
 
     const bool hasDistance = rootObject.contains("Dist");
     float distance = 0.0f;
@@ -225,6 +252,16 @@ void SignalQualityMonitor::_parseMessageJSON(const QByteArray& data) {
     if (rootObject.contains("Gain_B")) {
         float gain = rootObject["Gain_B"].toString().toFloat();
         signalB->setGain(gain);
+    }
+
+    if (rootObject.contains("forward_quality_percent")) {
+        _forwardQuality = rootObject["forward_quality_percent"].toString();
+        emit forwardQualityChanged();
+    }
+
+    if (rootObject.contains("reverse_quality_percent")) {
+        _reverseQuality = rootObject["reverse_quality_percent"].toString();
+        emit reverseQualityChanged();
     }
 }
 

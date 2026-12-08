@@ -59,6 +59,7 @@ public:
     Q_PROPERTY(QStringList          serialPortStrings               READ serialPortStrings               NOTIFY commPortStringsChanged)
     Q_PROPERTY(QStringList          serialPorts                     READ serialPorts                     NOTIFY commPortsChanged)
     Q_PROPERTY(bool                 mavlinkSupportForwardingEnabled READ mavlinkSupportForwardingEnabled NOTIFY mavlinkSupportForwardingEnabledChanged)
+    Q_PROPERTY(QVariantList         autoConnectLinks                READ autoConnectLinks                NOTIFY autoConnectLinksChanged)
 
     /// Create/Edit Link Configuration
     Q_INVOKABLE LinkConfiguration*  createConfiguration                (int type, const QString& name);
@@ -74,6 +75,8 @@ public:
 
     Q_INVOKABLE LogReplayLink* startLogReplay(const QString& logFile);
 
+    Q_INVOKABLE bool disconnectLinkByName(const QString& name);
+
     // Property accessors
 
     bool isBluetoothAvailable       (void);
@@ -84,6 +87,7 @@ public:
     QStringList                     serialPortStrings               (void);
     QStringList                     serialPorts                     (void);
     bool                            mavlinkSupportForwardingEnabled (void) { return _mavlinkSupportForwardingEnabled; }
+    QVariantList                    autoConnectLinks                (void) const;
 
     void loadLinkConfigurationList();
     void saveLinkConfigurationList();
@@ -145,6 +149,7 @@ signals:
     void commPortStringsChanged();
     void commPortsChanged();
     void mavlinkSupportForwardingEnabledChanged();
+    void autoConnectLinksChanged();
 
 private slots:
     void _linkDisconnected  (void);

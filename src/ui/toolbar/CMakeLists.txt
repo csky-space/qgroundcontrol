@@ -8,6 +8,7 @@ add_custom_target(UiToolbarQml
 		JoystickIndicator.qml
 		LinkIndicator.qml
 		MainStatusIndicator.qml
+		CommLinkIndicator.qml
 		MainToolBarIndicators.qml
 		MainToolBar.qml
 		MessageIndicator.qml

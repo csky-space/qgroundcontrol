@@ -105,11 +105,14 @@ Item {
                     property var acqControlButtonEnabled: QGroundControl.settingsManager.gimbalControllerSettings.toolbarIndicatorShowAcquireReleaseControl.rawValue
 
                     model: [
-                        {id: "yawLock",        text: activeGimbal.yawLock ? qsTr("Yaw <br> Follow") : qsTr("Yaw <br> Lock")  , visible: true                   , enabled: true },
+                        {id: "yawLock",        text: activeGimbal.yawLock ? qsTr("Yaw <br> Follow") : qsTr("Yaw <br> Lock")  , visible: !(QGroundControl.settingsManager.flyViewSettings.hideCameraActions &&
+                                                                                                                                          QGroundControl.settingsManager.flyViewSettings.hideCameraActions.value), enabled: true },
                         {id: "center",         text: qsTr("Center")                                                          , visible: true                   , enabled: true },
                         {id: "tilt90",         text: qsTr("Tilt 90")                                                         , visible: true                   , enabled: true },
-                        {id: "pointHome",      text: qsTr("Point <br> Home")                                                 , visible: true                   , enabled: true },
-                        {id: "retract",        text: qsTr("Retract")                                                         , visible: true                   , enabled: true },
+                        {id: "pointHome",      text: qsTr("Point <br> Home")                                                 , visible: !(QGroundControl.settingsManager.flyViewSettings.hideCameraActions &&
+                                                                                                                                          QGroundControl.settingsManager.flyViewSettings.hideCameraActions.value), enabled: true },
+                        {id: "retract",        text: qsTr("Retract")                                                         , visible: !(QGroundControl.settingsManager.flyViewSettings.hideCameraActions &&
+                                                                                                                                          QGroundControl.settingsManager.flyViewSettings.hideCameraActions.value), enabled: true },
                         {id: "acqControl",     text: hasControl ? qsTr("Release <br> Control") : qsTr("Acquire <br> Control"), visible: acqControlButtonEnabled, enabled: true },
                         {id: "switchDayNight", text: qsTr("Day/Night")                                                       , visible: true                   , enabled: !QGroundControl.videoManager.isRequestingToggleDayNight }
                     ]

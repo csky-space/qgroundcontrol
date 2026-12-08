@@ -7,13 +7,17 @@
  *
  ****************************************************************************/
 
-import QGroundControl.FlightDisplay 1.0
+import QGroundControl.FlightDisplay  1.0
+import QGroundControl.FactSystem     1.0
+import QGroundControl                1.0
 
 GuidedToolStripAction {
     text:       _guidedController.landTitle
     message:    _guidedController.landMessage
     iconSource: "/res/land.svg"
-    visible:    _guidedController.showLand && !_guidedController.showTakeoff
+    visible:    !(QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions &&
+                  QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions.value) &&
+                _guidedController.showLand && !_guidedController.showTakeoff
     enabled:    _guidedController.showLand
     actionID:   _guidedController.actionLand
 }

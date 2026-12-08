@@ -698,6 +698,7 @@ HEADERS += \
     src/QGCTemporaryFile.h \
     src/QGCToolbox.h \
     src/QmlControls/AppMessages.h \
+    src/QmlControls/DialogController.h \
     src/QmlControls/EditPositionDialogController.h \
     src/QmlControls/FlightPathSegment.h \
     src/QmlControls/HorizontalFactValueGrid.h \
@@ -973,6 +974,7 @@ SOURCES += \
     src/QGCTemporaryFile.cc \
     src/QGCToolbox.cc \
     src/QmlControls/AppMessages.cc \
+    src/QmlControls/DialogController.cc \
     src/QmlControls/EditPositionDialogController.cc \
     src/QmlControls/FlightPathSegment.cc \
     src/QmlControls/HorizontalFactValueGrid.cc \

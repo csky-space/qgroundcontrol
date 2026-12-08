@@ -197,6 +197,24 @@ Rectangle {
                             }
 
                             FactCheckBox {
+                                text:       qsTr("Hide additional camera actions in menu")
+                                visible:    _hideCameraActions.visible
+                                fact:       _hideCameraActions
+                                enabled:    showReturnCourseCheckbox.checked
+
+                                property Fact _hideCameraActions: QGroundControl.settingsManager.flyViewSettings.hideCameraActions
+                            }
+
+                            FactCheckBox {
+                                text:       qsTr("Hide mission related and automatic actions in menu")
+                                visible:    _hideAutomaticActions.visible
+                                fact:       _hideAutomaticActions
+                                enabled:    showReturnCourseCheckbox.checked
+
+                                property Fact _hideAutomaticActions: QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions
+                            }
+
+                            FactCheckBox {
                                 text:       qsTr("Show photo and video control")
                                 visible:    _showPhotoVideoControl.visible
                                 fact:       _showPhotoVideoControl

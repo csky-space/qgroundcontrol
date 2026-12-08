@@ -54,6 +54,18 @@
     "default":     true
 },
 {
+    "name":             "hideCameraActions",
+    "shortDesc":        "Hide not commonly used actions from camera menu",
+    "type":             "bool",
+    "default":          true
+},
+{
+    "name":             "hideAutomaticActions",
+    "shortDesc":        "Hide mission related and automatic actions from camera menu",
+    "type":             "bool",
+    "default":          true
+},
+{
     "name":             "showPhotoVideoControl",
     "shortDesc": "Show photo and video control on main screen",
     "type":             "bool",

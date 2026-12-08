@@ -7,12 +7,15 @@
  *
  ****************************************************************************/
 
-import QGroundControl.FlightDisplay 1.0
+import QGroundControl.FlightDisplay  1.0
+import QGroundControl.FactSystem     1.0
+import QGroundControl                1.0
 
 GuidedToolStripAction {
     text:       _guidedController.rtlTitle
     iconSource: "/res/rtl.svg"
-    visible:    true
+    visible:    !(QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions &&
+                  QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions.value)
     enabled:    _guidedController.showRTL
     actionID:   _guidedController.actionRTL
 }

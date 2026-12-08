@@ -1093,7 +1093,6 @@ ApplicationWindow {
                 anchors.margins: ScreenTools.defaultFontPixelWidth * 0.8
                 spacing: ScreenTools.defaultFontPixelHeight * 0.4
 
-                // ---- Header (unchanged) --------------------------------------------
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: ScreenTools.defaultFontPixelWidth * 0.8
@@ -1104,21 +1103,6 @@ ApplicationWindow {
                         font.bold: true
                         font.pointSize: ScreenTools.defaultFontPointSize * 1.1
                         color: qgcPal.text
-                    }
-
-                    QGCLabel {
-                        text: qsTr("Clear")
-                        color: qgcPal.text
-                        opacity: clearHistoryMouse.containsMouse ? 1.0 : 0.7
-
-                        MouseArea {
-                            id: clearHistoryMouse
-                            anchors.fill: parent
-                            anchors.margins: -ScreenTools.defaultFontPixelWidth * 0.5
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: clearNotificationHistory()
-                        }
                     }
 
                     QGCLabel {
@@ -1139,7 +1123,6 @@ ApplicationWindow {
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: qgcPal.windowShade }
 
-                // ---- Content (unchanged) -------------------------------------------
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1228,15 +1211,12 @@ ApplicationWindow {
                     }
                 }
 
-                // ---- NEW: bottom separator -----------------------------------------
                 Rectangle { Layout.fillWidth: true; height: 1; color: qgcPal.windowShade }
 
-                // ---- NEW: bottom Clear button --------------------------------------
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: ScreenTools.defaultFontPixelWidth * 0.5
 
-                    // Clear history (destructive, поэтому справа и с рамкой)
                     Rectangle {
                         id: clearFooterBtn
 
@@ -1268,10 +1248,8 @@ ApplicationWindow {
                         }
                     }
 
-                    // Spacer — прижимает Clear к правому краю
                     Item { Layout.fillWidth: true }
 
-                    // Scroll to top
                     Rectangle {
                         id: scrollTopBtn
 
@@ -1308,7 +1286,6 @@ ApplicationWindow {
                         }
                     }
 
-                    // Scroll to bottom
                     Rectangle {
                         id: scrollBottomBtn
 
@@ -1479,6 +1456,75 @@ ApplicationWindow {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Item {
+        Popup {
+            id: confirmPopup
+            parent: Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            focus: true
+            closePolicy: Popup.NoAutoClose
+
+            property string dialogTitle: ""
+            property string dialogMessage: ""
+
+            background: Rectangle {
+                color: qgcPal.window
+                border.color: qgcPal.windowShade
+                border.width: 1
+                radius: ScreenTools.defaultFontPixelWidth * 0.5
+            }
+
+            contentItem: ColumnLayout {
+                spacing: ScreenTools.defaultFontPixelHeight
+
+                QGCLabel {
+                    text: confirmPopup.dialogTitle
+                    font.pointSize: ScreenTools.mediumFontPointSize
+                    font.bold: true
+                }
+
+                QGCLabel {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: ScreenTools.defaultFontPixelWidth * 45
+                    text: confirmPopup.dialogMessage
+                    wrapMode: Text.WordWrap
+                }
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    spacing: ScreenTools.defaultFontPixelWidth
+
+                    QGCButton {
+                        text: qsTr("No")
+                        onClicked: {
+                            confirmPopup.close()
+                            QGroundControl.dialogController.onConfirmationRejected()
+                        }
+                    }
+
+                    QGCButton {
+                        text: qsTr("Yes")
+                        primary: true
+                        onClicked: {
+                            confirmPopup.close()
+                            QGroundControl.dialogController.onConfirmationAccepted()
+                        }
+                    }
+                }
+            }
+        }
+
+        Connections {
+            target: QGroundControl.dialogController
+            function onShowConfirmationPopup(title, message) {
+                confirmPopup.dialogTitle = title
+                confirmPopup.dialogMessage = message
+                confirmPopup.open()
             }
         }
     }

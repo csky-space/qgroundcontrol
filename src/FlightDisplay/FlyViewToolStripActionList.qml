@@ -31,6 +31,8 @@ ToolStripActionList {
             text:           qsTr("Plan")
             iconSource:     "/qmlimages/Plan.svg"
             onTriggered:    mainWindow.showPlanView()
+            visible:        !(QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions &&
+                              QGroundControl.settingsManager.flyViewSettings.hideAutomaticActions.value)
         },
         PreFlightCheckListShowAction { onTriggered: displayPreFlightChecklist() },
         DropControl { },

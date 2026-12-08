@@ -30,9 +30,22 @@ import QGroundControl.Vehicle       1.0
 
 ToolStripAction {
     id:         antennaConfigurationIcon
-    text:       "Antenna";
+    text:       "Antenna" + getAntennaSuffix();
     iconSource: "qrc:/qmlimages/icon-antenna.svg"
     enabled:    true
+
+    function getAntennaSuffix() {
+        if (!QGroundControl.antennaController) {
+            return "";
+        }
+        if (QGroundControl.antennaController.currentAntenna === 0) {
+            return " BK";
+        }
+        if (QGroundControl.antennaController.currentAntenna === 1) {
+            return " X";
+        }
+        return "";
+    }
 
     dropPanelComponent: Rectangle {
         id:     antennaDropPanel

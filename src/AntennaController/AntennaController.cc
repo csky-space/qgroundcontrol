@@ -23,9 +23,9 @@ AntennaController::AntennaController(QGCApplication *app, QGCToolbox *toolbox)
     _encryptionStatusUpdateTimer.setInterval(_encryptionStatusUpdateDelayMs);
     connect(&_encryptionStatusUpdateTimer, &QTimer::timeout, this, &AntennaController::_encryptionStatusUpdateTimeout);
 
-    _getDeviceSettings([this](const QByteArray& response) {
-        _onSettingRequestGetAntennaID(response);
-    });
+    _antennaSelectionUpdateTimer.setInterval(_antennaSelectionUpdatePeriodMs);
+    connect(&_antennaSelectionUpdateTimer, &QTimer::timeout, this, &AntennaController::_onAntennaSelectionUpdateTimeout);
+    _onAntennaSelectionUpdateTimeout();
 }
 
 AntennaController::~AntennaController() {}
@@ -782,6 +782,7 @@ void AntennaController::_getDeviceSettings(std::function<void(const QByteArray& 
     emit isBusyChanged();
 
     QNetworkRequest request = _createRequest("api/v1/device/config");
+    request.setTransferTimeout(_antennaSettingRequestTimeout);
     QNetworkReply* reply = m_networkManager.get(request);
     _connectReply(reply, callback);
 }
@@ -1088,6 +1089,13 @@ void AntennaController::_loadPinHistory(QSettings& settings) {
 
     emit pinHistoryChanged();
     qCDebug(AntennaControllerLog) << "PIN history loaded, entries:" << _pinHistory.size();
+}
+
+void AntennaController::_onAntennaSelectionUpdateTimeout() {
+    _getDeviceSettings([this](const QByteArray& response) {
+        _onSettingRequestGetAntennaID(response);
+    });
+    _antennaSelectionUpdateTimer.start();
 }
 
 void AntennaController::_connectReply(QNetworkReply* reply, std::function<void(const QByteArray& response)> callback, std::function<void(const QString& error)> errorCallback) {

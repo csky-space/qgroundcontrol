@@ -382,5 +382,15 @@ RowLayout {
             }
         }
     }
+
+    Item {
+        Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * ScreenTools.largeFontPointRatio * 1.5
+        height: 1
+    }
+
+    CommLinkIndicator {
+        id:                     commLinkIndicator
+        Layout.preferredHeight: _root.height
+    }
 }
 

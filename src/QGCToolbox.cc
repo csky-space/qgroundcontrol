@@ -27,6 +27,7 @@
 #include "VideoManager.h"
 #include "SignalQualityMonitor/SignalQualityMonitor.h"
 #include "AntennaController/AntennaController.h"
+#include "QmlControls/DialogController.h"
 #include "CameraTester/CameraTester.h"
 #include "DataLossTester/DataLossTester.h"
 #include "MAVLinkLogManager.h"
@@ -93,6 +94,7 @@ QGCToolbox::QGCToolbox(QGCApplication* app)
 #if defined(QGC_GST_MICROHARD_ENABLED)
     _microhardManager       = new MicrohardManager          (app, this);
 #endif
+    _dialogController       = new DialogController          (app, this);
 }
 
 void QGCToolbox::setChildToolboxes(void)
@@ -136,6 +138,7 @@ void QGCToolbox::setChildToolboxes(void)
 #if defined(QGC_ENABLE_PAIRING)
     _pairingManager->setToolbox(this);
 #endif
+    _dialogController->setToolbox(this);
 }
 
 void QGCToolbox::_scanAndLoadPlugins(QGCApplication* app)

@@ -155,6 +155,39 @@ read_value(QDomNode& element, const char* tagName, QString& target)
     return true;
 }
 
+ZoomKeyHandler::ZoomKeyHandler(QGCCameraControl* parent) :
+    QObject(parent), _cameraController(parent) {}
+
+bool ZoomKeyHandler::eventFilter(QObject *obj, QEvent *event) {
+    if(!_cameraController) {
+        return false;
+    }
+    if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+        QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
+
+        if (keyEvent->isAutoRepeat()) {
+            return false;
+        }
+
+        if (keyEvent->key() == Qt::Key_Up) {
+            if (event->type() == QEvent::KeyPress) {
+                _cameraController->setZoomRate(0.1);
+            } else if (event->type() == QEvent::KeyRelease) {
+                _cameraController->setZoomRate(0.0);
+            }
+            return true;
+        } else if (keyEvent->key() == Qt::Key_Down) {
+            if (event->type() == QEvent::KeyPress) {
+                _cameraController->setZoomRate(-0.1);
+            } else if (event->type() == QEvent::KeyRelease) {
+                _cameraController->setZoomRate(0.0);
+            }
+            return true;
+        }
+    }
+    return QObject::eventFilter(obj, event);
+}
+
 //-----------------------------------------------------------------------------
 QGCCameraControl::QGCCameraControl(const mavlink_camera_information_t *info, Vehicle* vehicle, int compID, QObject* parent)
     : FactGroup(0, parent, true /* ignore camel case */)
@@ -196,6 +229,8 @@ QGCCameraControl::QGCCameraControl(const mavlink_camera_information_t *info, Veh
         _trackingStatus = static_cast<TrackingStatus>(_trackingStatus | TRACKING_POINT);
         _trackingStatus = static_cast<TrackingStatus>(_trackingStatus | TRACKING_SUPPORTED);
     }
+    _zoomHandler = new ZoomKeyHandler(this);
+    qApp->installEventFilter(_zoomHandler);
 }
 
 //-----------------------------------------------------------------------------

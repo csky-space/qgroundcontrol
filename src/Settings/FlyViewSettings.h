@@ -27,6 +27,8 @@ public:
     DEFINE_SETTINGFACT(lockNoseUpCompass)
     DEFINE_SETTINGFACT(showReturnCourseOnCompass)
     DEFINE_SETTINGFACT(setReturnCourseCompass)
+    DEFINE_SETTINGFACT(hideCameraActions)
+    DEFINE_SETTINGFACT(hideAutomaticActions)
     DEFINE_SETTINGFACT(showPhotoVideoControl)
     DEFINE_SETTINGFACT(maxGoToLocationDistance)
     DEFINE_SETTINGFACT(keepMapCenteredOnVehicle)

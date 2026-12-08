@@ -115,6 +115,9 @@ private:
     void _savePinHistory(QSettings& settings);
     void _loadPinHistory(QSettings& settings);
 
+private slots:
+    void _onAntennaSelectionUpdateTimeout();
+
 signals:
     void addressChanged           ();
     void portChanged              ();
@@ -131,7 +134,7 @@ signals:
     void pinHistoryChanged        ();
 
 private:
-    static inline const QString _defaultAddress  = "192.168.2.2";
+    static inline const QString _defaultAddress  = "192.168.144.2";
     static inline const quint16 _defaultPort     = 8000;
     static inline const QString _defaultLogin    = "Operator";
     static inline const QString _defaultPassword = "167124";
@@ -157,7 +160,11 @@ private:
     EncryptionState _txEncryptionState = EncryptionState::Undefined;
 
     QTimer _encryptionStatusUpdateTimer;
-    static inline const int _encryptionStatusUpdateDelayMs = 30000;
+    static inline const qint32 _encryptionStatusUpdateDelayMs = 30000;
+
+    QTimer _antennaSelectionUpdateTimer;
+    static inline const qint32 _antennaSelectionUpdatePeriodMs = 15000;
+    static inline const qint32 _antennaSettingRequestTimeout = 10000;
 
     struct PinHistoryEntry {
         QString   pin;

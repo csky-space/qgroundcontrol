@@ -13,6 +13,9 @@
 
 #include "QGCApplication.h"
 #include <QLoggingCategory>
+#include <QObject>
+#include <QEvent>
+#include <QKeyEvent>
 
 class QDomNode;
 class QDomNodeList;
@@ -79,6 +82,24 @@ public:
     QStringList  optNames;
     QStringList  optValues;
     QVariantList optVariants;
+};
+
+class QGCCameraControl;
+
+class ZoomKeyHandler : public QObject {
+    Q_OBJECT
+
+public:
+    explicit ZoomKeyHandler(QGCCameraControl* parent);
+
+protected:
+    bool eventFilter(QObject *obj, QEvent *event) override;
+
+private:
+    QGCCameraControl* _cameraController = nullptr;
+
+signals:
+    void zoomRateChanged(double rate);
 };
 
 //-----------------------------------------------------------------------------
@@ -467,4 +488,5 @@ protected:
     double                              _trackingRadius     = 0.0;
     mavlink_camera_tracking_image_status_t         _trackingImageStatus;
     QRectF                                         _trackingImageRect;
+    ZoomKeyHandler*                     _zoomHandler;
 };

@@ -177,6 +177,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config, bool i
         connect(link.get(), &LinkInterface::bytesReceived,       _mavlinkProtocol,    &MAVLinkProtocol::receiveBytes);
         connect(link.get(), &LinkInterface::bytesSent,           _mavlinkProtocol,    &MAVLinkProtocol::logSentBytes);
         connect(link.get(), &LinkInterface::disconnected,        this,                &LinkManager::_linkDisconnected);
+        connect(link.get(), &LinkInterface::connected,           this,                &LinkManager::autoConnectLinksChanged);
 
         _mavlinkProtocol->resetMetadataForLink(link.get());
         _mavlinkProtocol->setVersion(_mavlinkProtocol->getCurrentVersion());
@@ -245,6 +246,7 @@ void LinkManager::_linkDisconnected(void)
         if (_rgLinks[i].get() == link) {
             qCDebug(LinkManagerLog) << "LinkManager::_linkDisconnected" << _rgLinks[i]->linkConfiguration()->name() << _rgLinks[i].use_count();
             _rgLinks.removeAt(i);
+            emit autoConnectLinksChanged();
             return;
         }
     }
@@ -796,6 +798,41 @@ QStringList LinkManager::serialPorts(void)
     return _commPortList;
 }
 
+QVariantList LinkManager::autoConnectLinks() const {
+    QVariantList list;
+    for (const auto& link : _rgLinks) {
+        if (!link) {
+            continue;
+        }
+        SharedLinkConfigurationPtr config = link->linkConfiguration();
+        if (!config) {
+            continue;
+        }
+        if (!link->isConnected()) {
+            continue;
+        }
+        if (!config->isDynamic() && !config->isAutoConnect()) {
+            continue;
+        }
+
+        LinkConfiguration::LinkType type = config->type();
+        QString typeStr;
+        switch (type) {
+        case LinkConfiguration::TypeSerial: typeStr = QStringLiteral("Serial"); break;
+        case LinkConfiguration::TypeUdp:    typeStr = QStringLiteral("UDP");    break;
+        default:                            continue;
+        }
+
+        QVariantMap entry;
+        entry["name"]        = config->name();
+        entry["type"]        = typeStr;
+        entry["isConnected"] = true;
+        entry["config"]      = QVariant::fromValue(config.get());   // ← NEW
+        list.append(entry);
+    }
+    return list;
+}
+
 QStringList LinkManager::serialBaudRates(void)
 {
 #ifdef NO_SERIAL_LINK
@@ -962,6 +999,22 @@ LogReplayLink* LinkManager::startLogReplay(const QString& logFile)
     } else {
         return nullptr;
     }
+}
+
+bool LinkManager::disconnectLinkByName(const QString& name) {
+    for (const auto& link : _rgLinks) {
+        if (!link) {
+            continue;
+        }
+        SharedLinkConfigurationPtr config = link->linkConfiguration();
+        if (config && config->name() == name) {
+            qCDebug(LinkManagerLog) << "disconnectLinkByName:" << name;
+            link->disconnect();
+            return true;
+        }
+    }
+    qCWarning(LinkManagerLog) << "disconnectLinkByName: link not found" << name;
+    return false;
 }
 
 bool LinkManager::_isSerialPortConnected(void)
