@@ -359,29 +359,8 @@ void Joystick::_loadSettings()
         }
     }
 
-    _rcMappingIndexes.reserve(cMaxRcChannels);
-    _rcMappingInverses.reserve(cMaxRcChannels);
-    _rcMappingChecks.reserve(cMaxRcChannels);
-    _rcMappingCheckMins.reserve(cMaxRcChannels);
-    _rcMappingCheckMaxs.reserve(cMaxRcChannels);
-    while (_rcMappingIndexes.size() < cMaxRcChannels) {
-        _rcMappingIndexes.push_back(_rcMappingIndexes.size());
-        _rcMappingInverses.push_back(false);
-        _rcMappingChecks.push_back(false);
-        _rcMappingCheckMins.push_back(1000);
-        _rcMappingCheckMaxs.push_back(2000);
-    }
-
-    // Temporary custom settings
-    _rcMappingChecks[4] = true;
-    _rcMappingCheckMins[4] = 950;
-    _rcMappingCheckMaxs[4] = 1050;
-    _rcMappingChecks[5] = true;
-    _rcMappingCheckMins[5] = 950;
-    _rcMappingCheckMaxs[5] = 1050;
-    _rcMappingChecks[7] = true;
-    _rcMappingCheckMins[7] = 950;
-    _rcMappingCheckMaxs[7] = 1050;
+    resetMappings();
+    resetChecks();
 
     for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
         _rcMappingIndexes[mappingIndex] = settings.value(QString(_rcMappingIndexKey).arg(mappingIndex), mappingIndex).toInt();
@@ -1152,6 +1131,45 @@ void Joystick::setRCMappingCheckMaxs(QList<qint16> values) {
     }
     _rcMappingCheckMaxs = values;
     _saveRCMappingSettings();
+}
+
+void Joystick::resetMappings() {
+    _rcMappingIndexes.clear();
+    _rcMappingInverses.clear();
+    _rcMappingIndexes.reserve(cMaxRcChannels);
+    _rcMappingInverses.reserve(cMaxRcChannels);
+    while (_rcMappingIndexes.size() < cMaxRcChannels) {
+        _rcMappingIndexes.push_back(_rcMappingIndexes.size());
+        _rcMappingInverses.push_back(false);
+    }
+    emit rcMappingIndexesChanged();
+    emit rcMappingInversesChanged();
+}
+
+void Joystick::resetChecks() {
+    _rcMappingChecks.clear();
+    _rcMappingCheckMins.clear();
+    _rcMappingCheckMaxs.clear();
+    _rcMappingChecks.reserve(cMaxRcChannels);
+    _rcMappingCheckMins.reserve(cMaxRcChannels);
+    _rcMappingCheckMaxs.reserve(cMaxRcChannels);
+    while (_rcMappingChecks.size() < cMaxRcChannels) {
+        _rcMappingChecks.push_back(false);
+        _rcMappingCheckMins.push_back(1000);
+        _rcMappingCheckMaxs.push_back(2000);
+    }
+
+    _rcMappingChecks[4] = true;
+    _rcMappingCheckMins[4] = 950;
+    _rcMappingCheckMaxs[4] = 1050;
+    _rcMappingChecks[5] = true;
+    _rcMappingCheckMins[5] = 950;
+    _rcMappingCheckMaxs[5] = 1050;
+    _rcMappingChecks[7] = true;
+    _rcMappingCheckMins[7] = 950;
+    _rcMappingCheckMaxs[7] = 1050;
+
+    emit rcMappingChecksChanged();
 }
 
 void Joystick::setIsSendingRC(bool enabled) {

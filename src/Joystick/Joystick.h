@@ -137,6 +137,9 @@ public:
     Q_INVOKABLE void    setRCMappingCheckMins(QList<qint16> values);
     Q_INVOKABLE void    setRCMappingCheckMaxs(QList<qint16> values);
 
+    Q_INVOKABLE void    resetMappings();
+    Q_INVOKABLE void    resetChecks();
+
     void    setIsSendingRC      (bool enabled);
     bool    isSendingRC      () const;
     // Property accessors

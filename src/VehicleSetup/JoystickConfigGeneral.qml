@@ -38,12 +38,14 @@ Item {
             columns:            2
             columnSpacing:      ScreenTools.defaultFontPixelWidth
             rowSpacing:         ScreenTools.defaultFontPixelHeight
+            width:              axisRect.width * 2 + ScreenTools.defaultFontPixelWidth
             //---------------------------------------------------------------------
             //-- Enable Joystick
             QGCLabel {
                 text:               _requiresCalibration ? qsTr("Enable not allowed (Calibrate First)") : qsTr("Enable joystick input")
                 Layout.alignment:   Qt.AlignVCenter
                 Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 42
+                Layout.fillWidth:   true
             }
             QGCCheckBox {
                 id:             enabledSwitch
@@ -268,7 +270,7 @@ Item {
                 border.color:       qgcPal.text
                 border.width:       1
                 radius:             ScreenTools.defaultFontPixelWidth * 0.5
-                width:              Math.max(axisRect.width * 2.0, mappingsList.implicitWidth + ScreenTools.defaultFontPixelWidth * 2)
+                width:              Math.max(axisRect.width * 2.0 + ScreenTools.defaultFontPixelWidth, mappingsList.implicitWidth + ScreenTools.defaultFontPixelWidth * 2)
                 height:             childrenRect.height
 
                 Connections {
@@ -301,13 +303,13 @@ Item {
                                 id:                     mappingLabel
                                 text:                   index + 1
                                 anchors.verticalCenter: parent.verticalCenter
+                                width:                  ScreenTools.defaultFontPixelWidth * 2.5
                             }
                             QGCComboBox {
                                 id:                         mappingCombo
-                                width:                      ScreenTools.defaultFontPixelWidth * 26
+                                width:                      ScreenTools.defaultFontPixelWidth * 20
                                 model:                      _activeJoystick ? _activeJoystick.rcMappingOptions : []
                                 currentIndex:               _activeJoystick ? _activeJoystick.rcMappingIndexes[index] : index
-                                sizeToContents:             true
                                 anchors.verticalCenter:     parent.verticalCenter
 
                                 onActivated: () => {
@@ -323,7 +325,7 @@ Item {
                                 id:                     theAxis
                                 anchors.verticalCenter: parent.verticalCenter
                                 height:                 ScreenTools.defaultFontPixelHeight
-                                width:                  120
+                                width:                  ScreenTools.defaultFontPixelWidth * 16
                                 narrowIndicator:        true
                                 mapped:                 true
                                 reversed:               false
@@ -355,11 +357,13 @@ Item {
                                         checks[index] = checked;
                                         _activeJoystick.rcMappingChecks = checks;
                                     }
+                                    checked = Qt.binding(() => _activeJoystick ? _activeJoystick.rcMappingChecks[index] : false)
                                 }
                             }
                             Row {
                                 spacing:                    5
                                 enabled:                    _activeJoystick ? _activeJoystick.rcMappingChecks[index] : false
+                                opacity:                    _activeJoystick ? (_activeJoystick.rcMappingChecks[index] ? 1 : 0) : 0
                                 anchors.verticalCenter:     parent.verticalCenter
 
                                 QGCLabel {
@@ -379,6 +383,7 @@ Item {
                                             mins[index] = parseInt(text);
                                             _activeJoystick.rcMappingCheckMins = mins;
                                         }
+                                        text = Qt.binding(() => _activeJoystick ? _activeJoystick.rcMappingCheckMins[index] : 1000)
                                     }
                                 }
                                 QGCLabel {
@@ -398,6 +403,7 @@ Item {
                                             maxs[index] = parseInt(text);
                                             _activeJoystick.rcMappingCheckMaxs = maxs;
                                         }
+                                        text = Qt.binding(() => _activeJoystick ? _activeJoystick.rcMappingCheckMaxs[index] : 2000)
                                     }
                                 }
                             }
@@ -407,20 +413,25 @@ Item {
             }
         }
         Row {
+            spacing: ScreenTools.defaultFontPixelWidth
+
             QGCButton {
-                id:         skipButton
+                id:         resetMappingsButton
                 text:       qsTr("Reset Mappings")
                 width:      ScreenTools.defaultFontPixelWidth * 15
                 onClicked:  {
                     if (_activeJoystick) {
-                        let indexes = _activeJoystick.rcMappingIndexes;
-                        let inverses = _activeJoystick.rcMappingInverses;
-                        for(let i = 0; i < indexes.length; i++) {
-                            indexes[i] = i;
-                            inverses[i] = false;
-                        }
-                        _activeJoystick.setRCMappingIndexes(indexes);   
-                        _activeJoystick.setRCMappingInverses(inverses);   
+                        _activeJoystick.resetMappings();
+                    }
+                }
+            }
+            QGCButton {
+                id:         resetChecksButton
+                text:       qsTr("Reset Checks")
+                width:      ScreenTools.defaultFontPixelWidth * 15
+                onClicked:  {
+                    if (_activeJoystick) {
+                        _activeJoystick.resetChecks();
                     }
                 }
             }
