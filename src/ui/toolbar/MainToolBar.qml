@@ -83,12 +83,22 @@ Rectangle {
             visible:                currentToolbar === flyViewToolbar
         }
 
-        QGCButton {
-            id:                 disconnectButton
-            text:               qsTr("Disconnect")
-            onClicked:          _activeVehicle.closeVehicle()
-            visible:            _activeVehicle && _communicationLost && currentToolbar === flyViewToolbar
+        Item {
+            Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth
+            height: 1
         }
+
+        CommLinkIndicator {
+            id:                     commLinkIndicator
+            Layout.preferredHeight: _root.height
+        }
+
+        // QGCButton {
+        //     id:                 disconnectButton
+        //     text:               qsTr("Disconnect")
+        //     onClicked:          _activeVehicle.closeVehicle()
+        //     visible:            _activeVehicle && _communicationLost && currentToolbar === flyViewToolbar
+        // }
     }
 
     QGCFlickable {

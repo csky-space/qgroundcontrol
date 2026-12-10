@@ -99,6 +99,8 @@ Item {
         }
 
         ColumnLayout {
+            visible: false && (signalQualityMonitor.forwardQuality !== "" || signalQualityMonitor.reverseQuality !== "")
+
             QGCLabel {
                 font.pointSize:         ScreenTools.mediumFontPointSize * 0.8
                 color:                  qgcPal.text

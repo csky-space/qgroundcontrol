@@ -43,8 +43,10 @@ public:
 
     virtual ~LinkInterface();
 
-    Q_PROPERTY(bool isPX4Flow   READ isPX4Flow  CONSTANT)
-    Q_PROPERTY(bool isMockLink  READ isMockLink CONSTANT)
+    Q_PROPERTY(bool isPX4Flow       READ isPX4Flow       CONSTANT)
+    Q_PROPERTY(bool isMockLink      READ isMockLink      CONSTANT)
+    Q_PROPERTY(bool isActive        READ isActive        NOTIFY isActiveChanged)
+    Q_PROPERTY(bool hasReceivedData READ hasReceivedData NOTIFY hasReceivedDataChanged)
 
     // Property accessors
     bool isPX4Flow(void) const { return _isPX4Flow; }
@@ -53,6 +55,8 @@ public:
 #else
     bool isMockLink(void) { return false; }
 #endif
+    bool isActive(void) const { return _isActive; }
+    bool hasReceivedData(void) const { return _hasReceivedData; }
 
     SharedLinkConfigurationPtr linkConfiguration(void) { return _config; }
 
@@ -71,12 +75,14 @@ public:
     void    removeVehicleReference      (void);
 
 signals:
-    void bytesReceived      (LinkInterface* link, QByteArray data);
-    void bytesSent          (LinkInterface* link, QByteArray data);
-    void connected          (void);
-    void disconnected       (void);
-    void communicationError (const QString& title, const QString& error);
-    void _invokeWriteBytes  (QByteArray);
+    void bytesReceived          (LinkInterface* link, QByteArray data);
+    void bytesSent              (LinkInterface* link, QByteArray data);
+    void connected              (void);
+    void disconnected           (void);
+    void communicationError     (const QString& title, const QString& error);
+    void _invokeWriteBytes      (QByteArray);
+    void isActiveChanged        ();
+    void hasReceivedDataChanged ();
 
 protected:
     // Links are only created by LinkManager so constructor is not public
@@ -100,6 +106,9 @@ protected:
 private slots:
     virtual void _writeBytes(const QByteArray) = 0; // Not thread safe if called directly, only writeBytesThreadSafe is thread safe
 
+    void _onBytesReceivedResetWatchdog();
+    void _onActivityWatchdogTimeout();
+
 private:
     // connect is private since all links should be created through LinkManager::createConnectedLink calls
     virtual bool _connect(void) = 0;
@@ -107,9 +116,14 @@ private:
     uint8_t _mavlinkChannel             = std::numeric_limits<uint8_t>::max();
     bool    _decodedFirstMavlinkPacket  = false;
     bool    _isPX4Flow                  = false;
+    bool    _isActive                   = false;
+    bool    _hasReceivedData            = false;
     int     _vehicleReferenceCount      = 0;
 
     QMap<int /* vehicle id */, MavlinkMessagesTimer*> _mavlinkMessagesTimers;
+
+    QTimer _activityWatchdog;
+    static const quint32 _activityWatchdogTimeout = 3000;
 };
 
 typedef std::shared_ptr<LinkInterface>  SharedLinkInterfacePtr;

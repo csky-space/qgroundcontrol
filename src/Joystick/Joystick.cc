@@ -582,17 +582,33 @@ void Joystick::run()
     _close();
 }
 
-bool Joystick::_isSafeToEnable() const {
+QString Joystick::_getValidationErrorString() const {
+    std::function<QString(qint32)> getInputName = [](qint32 index) {
+        static const std::array<QString, 8> inputNames = {
+            "Ось 0", "Ось 1", "Ось 2", "Ось 3",
+            "E", "B", "S2", "C",
+        };
+        if (index < 0 || index >= inputNames.size()) {
+            return QString::number(index);
+        }
+        return inputNames[index];
+    };
+
+    QString str = "";
     for (qint32 i = 0; i < _rcMappingChecks.size(); i++){
         if (!_rcMappingChecks[i]) {
             continue;
         }
         qint16 value = _getMappedRCValue(i);
         if (value < _rcMappingCheckMins[i] || value > _rcMappingCheckMaxs[i]) {
-            return false;
+            qint32 mappingIndex = _rcMappingIndexes[i];
+            QString name = getInputName(mappingIndex);
+            QString line =  QString("RC канал %1 получает данные от элемента управления '%2', значение которого '%3' выходит за допустимый диапазон [%4; %5].\n")
+                               .arg(i + 1).arg(name).arg(value).arg(_rcMappingCheckMins[i]).arg(_rcMappingCheckMaxs[i]);
+            str += line;
         }
     }
-    return true;
+    return str;
 }
 
 void Joystick::_handleButtons()
@@ -1173,23 +1189,27 @@ void Joystick::resetChecks() {
 }
 
 void Joystick::setIsSendingRC(bool enabled) {
-    if (enabled && !_isSafeToEnable()) {
-        qCDebug(JoystickLog) << "Enabling RC is unsafe. Requesting confirmation from user.";
-        qgcApp()->toolbox()->dialogController()->requestUserConfirmation(
-            tr("Enabling joystick is unsafe"),
-            tr("Sticks are in unsafe position. Are you sure you want to start sending RC to vehicle?"),
-            [this]() {
-                qCDebug(JoystickLog) << "Unsafe enabling RC sending was allowed by user";
-                _isSendingRC = true;
-                emit isSendingRCChanged();
-            },
-            [this]() {
-                qCDebug(JoystickLog) << "Unsafe enabling RC sending was cancelled by user";
-                _isSendingRC = false;
-                emit isSendingRCChanged();
-            }
-        );
-        return;
+    if (enabled) {
+        QString errorString = _getValidationErrorString();
+        if (errorString.length() > 0) {
+            qCDebug(JoystickLog) << "Enabling RC is unsafe. Requesting confirmation from user.";
+            errorString += "\nВсё равно включить отправку RC?\n";
+            qgcApp()->toolbox()->dialogController()->requestUserConfirmation(
+                tr("Включать джойстик небезопасно"),
+                errorString,
+                [this]() {
+                    qCDebug(JoystickLog) << "Unsafe enabling RC sending was allowed by user";
+                    _isSendingRC = true;
+                    emit isSendingRCChanged();
+                },
+                [this]() {
+                    qCDebug(JoystickLog) << "Unsafe enabling RC sending was cancelled by user";
+                    _isSendingRC = false;
+                    emit isSendingRCChanged();
+                }
+            );
+            return;
+        }
     }
     _isSendingRC = enabled;
     emit isSendingRCChanged();

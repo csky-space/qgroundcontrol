@@ -38,6 +38,36 @@ class UDPConfiguration;
 class AutoConnectSettings;
 class LogReplayLink;
 
+
+class LinkEntry : public QObject {
+    Q_OBJECT
+public:
+
+    LinkEntry(const QString& name, bool isAutoCreate, QObject* parent);
+
+    Q_PROPERTY(QString name         READ name         CONSTANT)
+    Q_PROPERTY(bool    isAutoCreate READ isAutoCreate CONSTANT)
+    Q_PROPERTY(bool    isBlocked    READ isBlocked    WRITE setIsBlocked NOTIFY isBlockedChanged)
+    Q_PROPERTY(bool    isActive     READ isActive                        NOTIFY isActiveChanged)
+
+    QString name() const;
+    bool    isAutoCreate() const;
+    bool    isBlocked() const;
+    bool    isActive() const;
+
+    void setIsBlocked(bool state);
+
+signals:
+    void isBlockedChanged();
+    void isActiveChanged();
+
+private:
+    QString _name;
+    bool _isAutoCreate;
+    bool _isBlocked = false;
+    bool _isActive = false;
+};
+
 /// @brief Manage communication links
 ///
 /// The Link Manager organizes the physical Links. It can manage arbitrary
@@ -49,6 +79,14 @@ class LinkManager : public QGCTool
     Q_OBJECT
 
 public:
+    enum LinkStatus {
+        LinkStatusDisconnected = 0,
+        LinkStatusConnecting   = 1,
+        LinkStatusConnected    = 2,
+        LinkStatusLost         = 3
+    };
+    Q_ENUM(LinkStatus)
+
     LinkManager(QGCApplication* app, QGCToolbox* toolbox);
     ~LinkManager();
 
@@ -75,7 +113,18 @@ public:
 
     Q_INVOKABLE LogReplayLink* startLogReplay(const QString& logFile);
 
+    Q_INVOKABLE void updateLinkStates();
+
+    Q_INVOKABLE bool isLinkConnected(LinkConfiguration* config) const;
+
+    Q_INVOKABLE LinkStatus linkStatus(LinkConfiguration* config) const;
+
+    Q_INVOKABLE bool disconnectLink(LinkConfiguration* config);
     Q_INVOKABLE bool disconnectLinkByName(const QString& name);
+
+    Q_INVOKABLE QVariantList autoConnectConfigs(void) const;
+    Q_INVOKABLE bool unblockAutoConnectLink(LinkConfiguration* config);
+    Q_INVOKABLE bool isAutoConnectBlocked(LinkConfiguration* config) const;
 
     // Property accessors
 
@@ -150,11 +199,16 @@ signals:
     void commPortsChanged();
     void mavlinkSupportForwardingEnabledChanged();
     void autoConnectLinksChanged();
+    void linkStatusChanged();
 
 private slots:
+    void _linkConnected     (void);
     void _linkDisconnected  (void);
+    void _linkActiveChanged (void);
 
 private:
+    QString _autoConnectKey(LinkConfiguration* config) const;
+
     QmlObjectListModel* _qmlLinkConfigurations      (void) { return &_qmlConfigurations; }
     bool                _connectionsSuspendedMsg    (void);
     void                _updateAutoConnectLinks     (void);
@@ -202,6 +256,8 @@ private:
     UdpIODevice                         _nmeaSocket;
 #endif
 #endif
+
+    QSet<QString> _blockedAutoConnectKeys;
 
     static const char*  _defaultUDPLinkName;
     static const char*  _mavlinkForwardingLinkName;

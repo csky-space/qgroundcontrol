@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QDebug>
 #include <QSignalSpy>
+#include <QPointer>
 
 #include <memory>
 
@@ -28,6 +29,7 @@
 #ifdef QGC_ENABLE_BLUETOOTH
 #include "BluetoothLink.h"
 #endif
+#include "DialogController.h"
 
 #ifndef __mobile__
 #include "GPSManager.h"
@@ -65,6 +67,33 @@ const int LinkManager::_autoconnectConnectDelayMSecs =  6000;
 #else
 const int LinkManager::_autoconnectConnectDelayMSecs =  1000;
 #endif
+
+LinkEntry::LinkEntry(const QString& name, bool isAutoCreate, QObject* parent) :
+    QObject(parent), _name(name), _isAutoCreate(isAutoCreate) {}
+
+QString LinkEntry::name() const {
+    return _name;
+}
+
+bool LinkEntry::isAutoCreate() const {
+    return _isAutoCreate;
+}
+
+bool LinkEntry::isBlocked() const {
+    return _isBlocked;
+}
+
+bool LinkEntry::isActive() const {
+    return _isActive;
+}
+
+void LinkEntry::setIsBlocked(bool state) {
+    if (_isBlocked == state) {
+        return;
+    }
+    _isBlocked = state;
+    emit isBlockedChanged();
+}
 
 LinkManager::LinkManager(QGCApplication* app, QGCToolbox* toolbox)
     : QGCTool(app, toolbox)
@@ -173,11 +202,17 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config, bool i
         _rgLinks.append(link);
         config->setLink(link);
 
+        if (config->link() != nullptr && config->link() != link.get()) {
+            qCWarning(LinkManagerLog) << "createConnectedLink: config already has a link" << config->name();
+            return false;
+        }
+
         connect(link.get(), &LinkInterface::communicationError,  _app,                &QGCApplication::criticalMessageBoxOnMainThread);
         connect(link.get(), &LinkInterface::bytesReceived,       _mavlinkProtocol,    &MAVLinkProtocol::receiveBytes);
         connect(link.get(), &LinkInterface::bytesSent,           _mavlinkProtocol,    &MAVLinkProtocol::logSentBytes);
+        connect(link.get(), &LinkInterface::connected,           this,                &LinkManager::_linkConnected);
         connect(link.get(), &LinkInterface::disconnected,        this,                &LinkManager::_linkDisconnected);
-        connect(link.get(), &LinkInterface::connected,           this,                &LinkManager::autoConnectLinksChanged);
+        connect(link.get(), &LinkInterface::isActiveChanged,     this,                &LinkManager::_linkActiveChanged);
 
         _mavlinkProtocol->resetMetadataForLink(link.get());
         _mavlinkProtocol->setVersion(_mavlinkProtocol->getCurrentVersion());
@@ -228,8 +263,12 @@ void LinkManager::disconnectAll(void)
     }
 }
 
-void LinkManager::_linkDisconnected(void)
-{
+void LinkManager::_linkConnected(void) {
+    emit autoConnectLinksChanged();
+    emit linkStatusChanged();
+}
+
+void LinkManager::_linkDisconnected(void) {
     LinkInterface* link = qobject_cast<LinkInterface*>(sender());
 
     if (!link || !containsLink(link)) {
@@ -239,14 +278,20 @@ void LinkManager::_linkDisconnected(void)
     disconnect(link, &LinkInterface::communicationError,  _app,                &QGCApplication::criticalMessageBoxOnMainThread);
     disconnect(link, &LinkInterface::bytesReceived,       _mavlinkProtocol,    &MAVLinkProtocol::receiveBytes);
     disconnect(link, &LinkInterface::bytesSent,           _mavlinkProtocol,    &MAVLinkProtocol::logSentBytes);
+    disconnect(link, &LinkInterface::connected,           this,                &LinkManager::_linkConnected);
     disconnect(link, &LinkInterface::disconnected,        this,                &LinkManager::_linkDisconnected);
+    disconnect(link, &LinkInterface::isActiveChanged,     this,                &LinkManager::_linkActiveChanged);
 
     link->_freeMavlinkChannel();
     for (int i=0; i<_rgLinks.count(); i++) {
         if (_rgLinks[i].get() == link) {
             qCDebug(LinkManagerLog) << "LinkManager::_linkDisconnected" << _rgLinks[i]->linkConfiguration()->name() << _rgLinks[i].use_count();
+            if (link->linkConfiguration()) {
+                link->linkConfiguration()->setLink(nullptr);
+            }
             _rgLinks.removeAt(i);
             emit autoConnectLinksChanged();
+            emit linkStatusChanged();
             return;
         }
     }
@@ -437,30 +482,35 @@ bool LinkManager::_portAlreadyConnected(const QString& portName)
 
 void LinkManager::_addUDPAutoConnectLink(void)
 {
-    if (_autoConnectSettings->autoConnectUDP()->rawValue().toBool()) {
-        bool foundUDP = false;
+    if (_blockedAutoConnectKeys.contains(_defaultUDPLinkName)) return;
+    if (!_autoConnectSettings->autoConnectUDP()->rawValue().toBool()) return;
 
-        for (int i = 0; i < _rgLinks.count(); i++) {
-            SharedLinkConfigurationPtr linkConfig = _rgLinks[i]->linkConfiguration();
-            if (linkConfig->type() == LinkConfiguration::TypeUdp && linkConfig->name() == _defaultUDPLinkName) {
-                foundUDP = true;
-                break;
-            }
-        }
-
-        if (!foundUDP) {
-            qCDebug(LinkManagerLog) << "New auto-connect UDP port added";
-            //-- Default UDPConfiguration is set up for autoconnect
-            UDPConfiguration* udpConfig = new UDPConfiguration(_defaultUDPLinkName);
-            udpConfig->setDynamic(true);
-            SharedLinkConfigurationPtr config = addConfiguration(udpConfig);
-            createConnectedLink(config);
+    SharedLinkConfigurationPtr existing;
+    for (const auto& c : _rgLinkConfigs) {
+        if (c->type() == LinkConfiguration::TypeUdp && c->name() == _defaultUDPLinkName) {
+            existing = c;
+            break;
         }
     }
+
+    if (existing) {
+        if (!existing->link()) createConnectedLink(existing);
+        return;
+    }
+
+    qCDebug(LinkManagerLog) << "New auto-connect UDP port added";
+    UDPConfiguration* udpConfig = new UDPConfiguration(_defaultUDPLinkName);
+    udpConfig->setDynamic(true);
+    SharedLinkConfigurationPtr config = addConfiguration(udpConfig);
+    createConnectedLink(config);
 }
 
 void LinkManager::_addMAVLinkForwardingLink(void)
 {
+    if (_blockedAutoConnectKeys.contains(_mavlinkForwardingLinkName)) {
+        return;
+    }
+
     if (_toolbox->settingsManager()->appSettings()->forwardMavlink()->rawValue().toBool()) {
         bool foundMAVLinkForwardingLink = false;
 
@@ -518,6 +568,7 @@ void LinkManager::_addZeroConfAutoConnectLink(void)
 
         if(service.type().startsWith("_mavlink._udp")) {
             static QString udpName("ZeroConf UDP");
+            if (_blockedAutoConnectKeys.contains(udpName)) return;
             if (checkIfConnectionLinkExist(LinkConfiguration::TypeUdp, udpName)) {
                 qCDebug(LinkManagerVerboseLog) << "Connection already exist";
                 return;
@@ -534,6 +585,7 @@ void LinkManager::_addZeroConfAutoConnectLink(void)
 
         if(service.type().startsWith("_mavlink._tcp")) {
             static QString tcpName("ZeroConf TCP");
+            if (_blockedAutoConnectKeys.contains(tcpName)) return;
             if (checkIfConnectionLinkExist(LinkConfiguration::TypeTcp, tcpName)) {
                 qCDebug(LinkManagerVerboseLog) << "Connection already exist";
                 return;
@@ -619,6 +671,11 @@ void LinkManager::_updateAutoConnectLinks(void)
         QGCSerialPortInfo::BoardType_t boardType;
         QString boardName;
 
+        if (_blockedAutoConnectKeys.contains(portInfo.systemLocation())) {
+            qCDebug(LinkManagerLog) << "Skipping blocked port" << portInfo.systemLocation();
+            continue;
+        }
+
 #ifndef NO_SERIAL_LINK
 #ifndef __mobile__
         // check to see if nmea gps is configured for current Serial port, if so, set it up to connect
@@ -650,6 +707,23 @@ void LinkManager::_updateAutoConnectLinks(void)
                     qCDebug(LinkManagerLog) << "Waiting for bootloader to finish" << portInfo.systemLocation();
                     continue;
                 }
+
+                SharedLinkConfigurationPtr existingSerialConfig;
+                for (const auto& c : _rgLinkConfigs) {
+                    auto* sc = qobject_cast<SerialConfiguration*>(c.get());
+                    if (sc && sc->portName() == portInfo.systemLocation()) {
+                        existingSerialConfig = c;
+                        break;
+                    }
+                }
+                if (existingSerialConfig) {
+                    if (!existingSerialConfig->link()) {
+                        qCDebug(LinkManagerLog) << "Reconnecting existing auto-connect serial config:" << existingSerialConfig->name();
+                        createConnectedLink(existingSerialConfig);
+                    }
+                    continue;
+                }
+
                 if (_portAlreadyConnected(portInfo.systemLocation()) || _autoConnectRTKPort == portInfo.systemLocation()) {
                     qCDebug(LinkManagerVerboseLog) << "Skipping existing autoconnect" << portInfo.systemLocation();
                 } else if (!_autoconnectPortWaitList.contains(portInfo.systemLocation())) {
@@ -703,7 +777,7 @@ void LinkManager::_updateAutoConnectLinks(void)
                         pSerialConfig->setPortName  (portInfo.systemLocation());
                         pSerialConfig->setAutoConnect(true);
 
-                        SharedLinkConfigurationPtr  sharedConfig(pSerialConfig);
+                        SharedLinkConfigurationPtr sharedConfig = addConfiguration(pSerialConfig);
                         createConnectedLink(sharedConfig, boardType == QGCSerialPortInfo::BoardTypePX4Flow);
                     }
                 }
@@ -826,8 +900,8 @@ QVariantList LinkManager::autoConnectLinks() const {
         QVariantMap entry;
         entry["name"]        = config->name();
         entry["type"]        = typeStr;
-        entry["isConnected"] = true;
-        entry["config"]      = QVariant::fromValue(config.get());   // ← NEW
+        entry["isConnected"] = link->isConnected();
+        entry["config"]      = QVariant::fromValue(config.get());
         list.append(entry);
     }
     return list;
@@ -928,6 +1002,89 @@ void LinkManager::_removeConfiguration(LinkConfiguration* config)
     qWarning() << "LinkManager::_removeConfiguration called with unknown config";
 }
 
+bool LinkManager::isLinkConnected(LinkConfiguration* config) const {
+    if (!config) return false;
+    LinkInterface* link = config->link();
+    return link != nullptr && link->isConnected();
+}
+
+LinkManager::LinkStatus LinkManager::linkStatus(LinkConfiguration* config) const {
+    if (!config) return LinkStatusDisconnected;
+    LinkInterface* link = config->link();
+    if (!link) return LinkStatusDisconnected;
+    if (!link->isConnected()) return LinkStatusConnecting;
+    if (link->isActive()) return LinkStatusConnected;
+    if (!link->hasReceivedData()) return LinkStatusConnecting;
+    return LinkStatusLost;
+}
+
+bool LinkManager::disconnectLink(LinkConfiguration* config)
+{
+    if (!config) return false;
+    LinkInterface* link = config->link();
+    if (!link) return false;
+
+    // Всё, что нужно сделать при разрыве, — в одном замыкании, чтобы не
+    // дублировать код между «разорвать сразу» и «разорвать после подтверждения».
+    auto doDisconnect = [this](LinkConfiguration* cfg) {
+        LinkInterface* lnk = cfg->link();
+
+        if (cfg->isDynamic()) {
+            _blockedAutoConnectKeys.insert(_autoConnectKey(cfg));
+
+            // Serial auto-connect конфиги не хранятся в _rgLinkConfigs;
+            // сохраняем их, чтобы конфиг остался в меню и его можно было разблокировать.
+            bool found = false;
+            for (const auto& c : _rgLinkConfigs) {
+                if (c.get() == cfg) { found = true; break; }
+            }
+            if (!found && lnk) {
+                SharedLinkConfigurationPtr shared = lnk->linkConfiguration();
+                if (shared) {
+                    _qmlConfigurations.append(cfg);
+                    _rgLinkConfigs.append(shared);
+                }
+            }
+
+            qCDebug(LinkManagerLog) << "Auto-connect blocked:" << _autoConnectKey(cfg);
+            emit autoConnectLinksChanged();
+        }
+
+        if (lnk) lnk->disconnect();
+    };
+
+    if (link->isActive()) {
+        QPointer<LinkConfiguration> guarded(config);
+        const QString linkName = config->name();
+
+        qgcApp()->toolbox()->dialogController()->requestUserConfirmation(
+            tr("Разорвать активное соединение?"),
+            tr("По линку \"%1\" прямо сейчас идут данные. Разрыв прервёт связь с бортом.\n\n"
+               "Всё равно разорвать?").arg(linkName),
+            [doDisconnect, guarded]() {
+                if (!guarded) {
+                    qCWarning(LinkManagerLog) << "Active link disconnect: config already gone";
+                    return;
+                }
+                qCDebug(LinkManagerLog) << "Active link disconnect confirmed:" << guarded->name();
+                doDisconnect(guarded.data());
+            },
+            []() {
+                qCDebug(LinkManagerLog) << "Active link disconnect cancelled by user";
+            }
+            );
+        return true;
+    }
+
+    doDisconnect(config);
+    return true;
+}
+
+void LinkManager::_linkActiveChanged()
+{
+    emit linkStatusChanged();
+}
+
 bool LinkManager::isBluetoothAvailable(void)
 {
     return qgcApp()->isBluetoothAvailable();
@@ -1017,6 +1174,10 @@ bool LinkManager::disconnectLinkByName(const QString& name) {
     return false;
 }
 
+void LinkManager::updateLinkStates() {
+    emit autoConnectLinksChanged();
+}
+
 bool LinkManager::_isSerialPortConnected(void)
 {
 #ifndef NO_SERIAL_LINK
@@ -1040,4 +1201,62 @@ void LinkManager::_createDynamicForwardLink(const char* linkName, QString hostNa
     createConnectedLink(config);
 
     qCDebug(LinkManagerLog) << "New dynamic MAVLink forwarding port added: " << linkName << " hostname: " << hostName;
+}
+
+QString LinkManager::_autoConnectKey(LinkConfiguration* config) const
+{
+    if (!config) return QString();
+#ifndef NO_SERIAL_LINK
+    if (config->type() == LinkConfiguration::TypeSerial) {
+        auto* sc = qobject_cast<SerialConfiguration*>(config);
+        if (sc) return sc->portName();   // у serial ключ = имя порта
+    }
+#endif
+    return config->name();
+}
+
+QVariantList LinkManager::autoConnectConfigs() const
+{
+    QVariantList list;
+    QSet<LinkConfiguration*> seen;
+
+    auto addConfig = [&](LinkConfiguration* cfg) {
+        if (!cfg || seen.contains(cfg)) return;
+        if (!cfg->isDynamic()) return;      // только auto-созданные
+        seen.insert(cfg);
+
+        QVariantMap entry;
+        entry["name"]    = cfg->name();
+        entry["config"]  = QVariant::fromValue(cfg);
+        entry["status"]  = static_cast<int>(linkStatus(cfg));
+        entry["blocked"] = _blockedAutoConnectKeys.contains(_autoConnectKey(cfg));
+        list.append(entry);
+    };
+
+    // Постоянные auto-конфиги (UDP default, MAVLink forwarding, ZeroConf, ...)
+    for (const auto& cfg : _rgLinkConfigs) addConfig(cfg.get());
+
+    // Активные auto-конфиги, которых нет в _rgLinkConfigs (serial auto-connect)
+    for (const auto& link : _rgLinks) {
+        if (link) addConfig(link->linkConfiguration().get());
+    }
+
+    return list;
+}
+
+bool LinkManager::unblockAutoConnectLink(LinkConfiguration* config)
+{
+    if (!config) return false;
+    if (!_blockedAutoConnectKeys.remove(_autoConnectKey(config))) return false;
+
+    qCDebug(LinkManagerLog) << "Auto-connect unblocked:" << _autoConnectKey(config);
+    emit autoConnectLinksChanged();
+    return true;
+}
+
+bool LinkManager::isAutoConnectBlocked(LinkConfiguration* config) const
+{
+    if (!config) return false;
+    if (!config->isDynamic()) return false;
+    return _blockedAutoConnectKeys.contains(_autoConnectKey(config));
 }

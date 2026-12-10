@@ -292,7 +292,8 @@ private:
     // Override from QThread
     virtual void run();
 
-    bool _isSafeToEnable() const;
+    // return emty string if no errors
+    QString _getValidationErrorString() const;
 
 protected:
 

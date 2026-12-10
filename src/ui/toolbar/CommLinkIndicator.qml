@@ -27,10 +27,31 @@ Item {
     property var    _currentConfig: null
     property var    _rgMenuItems:   []
 
+    // Состояние выбранного линка. Управляется C++ (LinkManager::linkStatus):
+    //  0=Disconnected 1=Connecting 2=Connected 3=Lost
+    property int    _currentStatus: 0
+    property bool   _currentBlocked: false
+
+    readonly property bool _isDisconnected: _currentStatus === 0
+    readonly property bool _isConnecting:   _currentStatus === 1
+    readonly property bool _isConnected:    _currentStatus === 2
+    readonly property bool _isLost:         _currentStatus === 3
+
+    readonly property string _buttonText:
+        _isDisconnected ? qsTr("Connect") :
+        _isConnecting   ? qsTr("Cancel")  :
+                          qsTr("Disconnect")
+
+    readonly property string _statusSymbol:
+        _currentBlocked ? "🔒" :
+        _isDisconnected ? "○"  :
+        _isConnecting   ? "◌"  :
+        _isConnected    ? "●"  :
+                          "◐"
+
     readonly property color _baseColor:             "#3a3a3a"
     readonly property color _hoverColor:            "#4a4a4a"
     readonly property color _pressColor:            "#505050"
-    readonly property color _disabledColor:         "#333333"
     readonly property color _textColor:             "#ffffff"
     readonly property color _disabledTextColor:     "#777777"
     readonly property color _arrowColor:            "#c8c8c8"
@@ -38,13 +59,10 @@ Item {
     readonly property color _hoverButtonColor:      qgcPal.buttonHighlight
     readonly property color _pressButtonColor:      Qt.darker(qgcPal.buttonHighlight, 1.15)
     readonly property color _disabledButtonColor:   qgcPal.windowShade
+    readonly property color _lostButtonColor:       "#c87000"
+    readonly property color _blockedButtonColor:    "#7a3030"
     readonly property color _buttonTextColor:       "#ffffff"
     readonly property color _buttonActiveTextColor: "#000000"
-
-    readonly property bool _currentConnected: {
-        if (!_currentConfig || !_currentConfig.link) return false
-        return _currentConfig.link.isConnected === true
-    }
 
     readonly property bool showIndicator: {
         if (!_configList) return false
@@ -59,24 +77,63 @@ Item {
         colorGroupEnabled:  enabled
     }
 
-    function ensureValidSelection() {
-        if (!_configList) { _currentConfig = null; return }
+    // --- Единственная функция обновления состояния ---
+    function _refreshState() {
+        if (!_currentConfig || !_linkManager) {
+            _currentStatus  = 0
+            _currentBlocked = false
+            return
+        }
+        // Защита: если C++-сторона не собрана/не слинкована, не бросаем
+        // исключение наружу — иначе рушится весь ensureValidSelection()
+        // и не вызывается rebuildMenu().
+        try {
+            _currentStatus = _linkManager.linkStatus(_currentConfig)
+        } catch (e) {
+            console.warn("linkStatus failed:", e)
+            _currentStatus = 0
+        }
+        try {
+            _currentBlocked = _linkManager.isAutoConnectBlocked(_currentConfig)
+        } catch (e) {
+            console.warn("isAutoConnectBlocked failed:", e)
+            _currentBlocked = false
+        }
+    }
 
+    function _findAutoConfig(cfg) {
+        var list = _linkManager ? _linkManager.autoConnectConfigs() : []
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].config === cfg) return list[i]
+        }
+        return null
+    }
+
+    function ensureValidSelection() {
+        if (!_configList) {
+            _currentConfig = null
+            _refreshState()
+            return
+        }
         if (_currentConfig) {
             for (var i = 0; i < _configList.count; i++) {
-                if (_configList.get(i) === _currentConfig) return
+                if (_configList.get(i) === _currentConfig) {
+                    _refreshState()
+                    return
+                }
             }
-            var autoLinks = _linkManager ? _linkManager.autoConnectLinks : []
-            for (var k = 0; k < autoLinks.length; k++) {
-                if (autoLinks[k].config === _currentConfig) return
+            if (_findAutoConfig(_currentConfig) !== null) {
+                _refreshState()
+                return
             }
         }
-
+        // Fallback: первый не-dynamic
         _currentConfig = null
         for (var j = 0; j < _configList.count; j++) {
             var cfg = _configList.get(j)
-            if (!cfg.dynamic) { _currentConfig = cfg; return }
+            if (!cfg.dynamic) { _currentConfig = cfg; break }
         }
+        _refreshState()
     }
 
     function rebuildMenu() {
@@ -86,29 +143,35 @@ Item {
         }
         _rgMenuItems.length = 0
         if (!_configList) return
+
         var idx = 0
+
+        // 1. Пользовательские конфиги
         for (var j = 0; j < _configList.count; j++) {
             var cfg = _configList.get(j)
             if (cfg.dynamic) continue
             var item = linkSelectionMenuItemComponent.createObject(null, {
-                "configObject": cfg      
+                "configObject": cfg,
+                "linkStatus":   _linkManager.linkStatus(cfg)
             })
             _rgMenuItems.push(item)
             linkSelectionMenu.insertItem(idx++, item)
         }
 
-        var autoLinks = _linkManager ? _linkManager.autoConnectLinks : []
-        if (autoLinks && autoLinks.length > 0) {
+        // 2. Auto-connect конфиги (dynamic) — включая заблокированные
+        var autoConfigs = _linkManager ? _linkManager.autoConnectConfigs() : []
+        if (autoConfigs && autoConfigs.length > 0) {
             if (idx > 0) {
                 var sep = menuSeparatorComponent.createObject(null)
                 _rgMenuItems.push(sep)
                 linkSelectionMenu.insertItem(idx++, sep)
             }
-            for (var k = 0; k < autoLinks.length; k++) {
-                var al = autoLinks[k]
+            for (var k = 0; k < autoConfigs.length; k++) {
+                var ac = autoConfigs[k]
                 var autoItem = autoConnectMenuItemComponent.createObject(null, {
-                    "text":         "● " + al.type + ": " + al.name,
-                    "configObject": al.config
+                    "configObject": ac.config,
+                    "linkStatus":   ac.status,
+                    "blocked":      ac.blocked
                 })
                 _rgMenuItems.push(autoItem)
                 linkSelectionMenu.insertItem(idx++, autoItem)
@@ -116,28 +179,48 @@ Item {
         }
     }
 
-    function selectConfig(cfg) { _currentConfig = cfg }
+    function selectConfig(cfg) {
+        _currentConfig = cfg
+        _refreshState()
+    }
 
     function toggleConnection() {
         if (!_currentConfig) return
-        if (_currentConnected) {
-            _currentConfig.link.disconnect()
-        } else {
+        if (_isDisconnected) {
+            if (_currentBlocked) _linkManager.unblockAutoConnectLink(_currentConfig)
             _linkManager.createConnectedLink(_currentConfig)
+        } else {
+            _linkManager.disconnectLink(_currentConfig)
         }
+        _refreshState()
+        rebuildMenu()
     }
 
-    Component.onCompleted: { ensureValidSelection(); rebuildMenu() }
+    Component.onCompleted: {
+        ensureValidSelection()
+        _refreshState()
+        rebuildMenu()
+    }
 
     Connections {
         target: _configList
-        onCountChanged: { ensureValidSelection(); rebuildMenu() }
+        onCountChanged: {
+            ensureValidSelection()
+            _refreshState()
+            rebuildMenu()
+        }
     }
 
     Connections {
         target: _linkManager
         onAutoConnectLinksChanged: {
             ensureValidSelection()
+            _refreshState()
+            rebuildMenu()
+        }
+        // ключевое: пересчёт статуса при первом/последнем байте и при потере данных
+        onLinkStatusChanged: {
+            _refreshState()
             rebuildMenu()
         }
     }
@@ -145,7 +228,7 @@ Item {
     TextMetrics {
         id:                 connectBtnMetrics
         font.pointSize:     ScreenTools.mediumFontPointSize
-        text:               qsTr("Disconnect")
+        text:               qsTr("Connecting…")
     }
 
     Row {
@@ -182,7 +265,7 @@ Item {
                     width:                  Math.min(implicitWidth, 200)
                     anchors.verticalCenter: parent.verticalCenter
                     text:                   _root._currentConfig
-                                                ? (_root._currentConnected ? "● " : "○ ") + _root._currentConfig.name
+                                                ? _root._statusSymbol + " " + _root._currentConfig.name
                                                 : qsTr("No link selected")
                     color:                  _root._textColor
                     font.pointSize:         ScreenTools.mediumFontPointSize
@@ -216,7 +299,10 @@ Item {
                 anchors.fill:   parent
                 hoverEnabled:   true
                 cursorShape:    Qt.PointingHandCursor
-                onClicked:      linkSelectionMenu.popup()
+                onClicked:      {
+                    _linkManager.updateLinkStates()
+                    linkSelectionMenu.popup()
+                }
             }
         }
 
@@ -227,9 +313,11 @@ Item {
             height:                 _root._buttonHeight
             radius:                 height / 2
 
-            color: !_root._currentConfig              ? _root._disabledButtonColor :
-                   connectMouse.pressed              ? _root._pressButtonColor :
-                   connectMouse.containsMouse        ? _root._hoverButtonColor : _root._baseButtonColor
+            color: !_root._currentConfig          ? _root._disabledButtonColor :
+                   _root._isLost                  ? _root._lostButtonColor   :
+                   _root._currentBlocked          ? _root._blockedButtonColor :
+                   connectMouse.pressed           ? _root._pressButtonColor  :
+                   connectMouse.containsMouse     ? _root._hoverButtonColor  : _root._baseButtonColor
 
             Rectangle {
                 anchors.left:   parent.left
@@ -242,7 +330,7 @@ Item {
             Text {
                 id:                 connectLabel
                 anchors.centerIn:   parent
-                text:               _root._currentConnected ? qsTr("Disconnect") : qsTr("Connect")
+                text:               _root._buttonText
                 color:              !_root._currentConfig ? _root._disabledTextColor :
                                     (connectMouse.pressed || connectMouse.containsMouse) ? _root._buttonActiveTextColor : _root._buttonTextColor
                 font.pointSize:     ScreenTools.mediumFontPointSize
@@ -265,10 +353,13 @@ Item {
         id: linkSelectionMenuItemComponent
         QGCMenuItem {
             property var configObject
-            readonly property bool connected: (configObject && configObject.link)
-                ? (configObject.link.isConnected === true)
-                : false
-            text: (connected ? "● " : "○ ") + (configObject ? configObject.name : "")
+            property int linkStatus: 0
+            text: {
+                var sym = (linkStatus === 2) ? "●" :
+                          (linkStatus === 1) ? "◌" :
+                          (linkStatus === 3) ? "◐" : "○"
+                return sym + " " + (configObject ? configObject.name : "")
+            }
             onTriggered: _root.selectConfig(configObject)
         }
     }
@@ -281,9 +372,18 @@ Item {
     Component {
         id: autoConnectMenuItemComponent
         QGCMenuItem {
-            property var configObject
-            enabled: false
-            text: "● " + (configObject ? configObject.name : "")
+            property var  configObject
+            property int  linkStatus: 0
+            property bool blocked: false
+            text: {
+                if (!configObject) return ""
+                var sym = blocked             ? "🔒" :
+                          (linkStatus === 2)  ? "●"  :
+                          (linkStatus === 1)  ? "◌"  :
+                          (linkStatus === 3)  ? "◐"  : "○"
+                return sym + " " + configObject.name
+            }
+            onTriggered: _root.selectConfig(configObject)
         }
     }
 }

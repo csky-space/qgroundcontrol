@@ -1490,7 +1490,7 @@ ApplicationWindow {
 
                 QGCLabel {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: ScreenTools.defaultFontPixelWidth * 45
+                    Layout.maximumWidth: ScreenTools.defaultFontPixelWidth * 90
                     text: confirmPopup.dialogMessage
                     wrapMode: Text.WordWrap
                 }

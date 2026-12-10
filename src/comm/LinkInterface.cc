@@ -26,6 +26,11 @@ LinkInterface::LinkInterface(SharedLinkConfigurationPtr& config, bool isPX4Flow)
 
     // This will cause the writeBytes calls to end up on the thread of the link
     QObject::connect(this, &LinkInterface::_invokeWriteBytes, this, &LinkInterface::_writeBytes);
+
+    _activityWatchdog.setInterval(_activityWatchdogTimeout);
+    _activityWatchdog.setSingleShot(true);
+    connect(&_activityWatchdog, &QTimer::timeout, this, &LinkInterface::_onActivityWatchdogTimeout);
+    connect(this, &LinkInterface::bytesReceived, this, &LinkInterface::_onBytesReceivedResetWatchdog, Qt::QueuedConnection);
 }
 
 LinkInterface::~LinkInterface()
@@ -110,6 +115,25 @@ void LinkInterface::_connectionRemoved(void)
     } else {
         // If there are still vehicles on this link we allow communication lost to trigger and don't automatically disconect until all the vehicles go away
     }
+}
+
+void LinkInterface::_onBytesReceivedResetWatchdog() {
+    QMetaObject::invokeMethod(&_activityWatchdog, [this]() {
+        _activityWatchdog.start();
+        if (!_isActive) {
+            _isActive = true;
+            emit isActiveChanged();
+        }
+        if (!_hasReceivedData) {
+            _hasReceivedData = true;
+            emit hasReceivedDataChanged();
+        }
+    }, Qt::AutoConnection);
+}
+
+void LinkInterface::_onActivityWatchdogTimeout() {
+    _isActive = false;
+    emit isActiveChanged();
 }
 
 #ifdef UNITTEST_BUILD
