@@ -359,15 +359,15 @@ void Joystick::_loadSettings()
         }
     }
 
-    resetMappings();
-    resetChecks();
+    _resetMappingsToDefaults();
+    _resetChecksToDefaults();
 
     for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        _rcMappingIndexes[mappingIndex] = settings.value(QString(_rcMappingIndexKey).arg(mappingIndex), mappingIndex).toInt();
-        _rcMappingInverses[mappingIndex] = settings.value(QString(_rcMappingInverseKey).arg(mappingIndex), false).toBool();
-        _rcMappingChecks[mappingIndex] = settings.value(QString(_rcMappingCheckKey).arg(mappingIndex), false).toBool();
-        _rcMappingCheckMins[mappingIndex] = settings.value(QString(_rcMappingCheckMinKey).arg(mappingIndex), 1000).toInt();
-        _rcMappingCheckMaxs[mappingIndex] = settings.value(QString(_rcMappingCheckMaxKey).arg(mappingIndex), 2000).toInt();
+        _rcMappingIndexes[mappingIndex] = settings.value(QString(_rcMappingIndexKey).arg(mappingIndex), _rcMappingIndexes[mappingIndex]).toInt();
+        _rcMappingInverses[mappingIndex] = settings.value(QString(_rcMappingInverseKey).arg(mappingIndex), _rcMappingInverses[mappingIndex]).toBool();
+        _rcMappingChecks[mappingIndex] = settings.value(QString(_rcMappingCheckKey).arg(mappingIndex), _rcMappingChecks[mappingIndex]).toBool();
+        _rcMappingCheckMins[mappingIndex] = settings.value(QString(_rcMappingCheckMinKey).arg(mappingIndex), _rcMappingCheckMins[mappingIndex]).toInt();
+        _rcMappingCheckMaxs[mappingIndex] = settings.value(QString(_rcMappingCheckMaxKey).arg(mappingIndex), _rcMappingCheckMaxs[mappingIndex]).toInt();
     }
 
     emit rcMappingIndexesChanged();
@@ -1149,7 +1149,7 @@ void Joystick::setRCMappingCheckMaxs(QList<qint16> values) {
     _saveRCMappingSettings();
 }
 
-void Joystick::resetMappings() {
+void Joystick::_resetMappingsToDefaults() {
     _rcMappingIndexes.clear();
     _rcMappingInverses.clear();
     _rcMappingIndexes.reserve(cMaxRcChannels);
@@ -1160,9 +1160,10 @@ void Joystick::resetMappings() {
     }
     emit rcMappingIndexesChanged();
     emit rcMappingInversesChanged();
+
 }
 
-void Joystick::resetChecks() {
+void Joystick::_resetChecksToDefaults() {
     _rcMappingChecks.clear();
     _rcMappingCheckMins.clear();
     _rcMappingCheckMaxs.clear();
@@ -1186,6 +1187,17 @@ void Joystick::resetChecks() {
     _rcMappingCheckMaxs[7] = 1050;
 
     emit rcMappingChecksChanged();
+}
+
+void Joystick::resetMappings() {
+    _resetMappingsToDefaults();
+    _saveRCMappingSettings();
+
+}
+
+void Joystick::resetChecks() {
+    _resetChecksToDefaults();
+    _saveRCMappingSettings();
 }
 
 void Joystick::setIsSendingRC(bool enabled) {

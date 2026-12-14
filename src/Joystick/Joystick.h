@@ -289,6 +289,9 @@ private:
     int _mapFunctionMode(int mode, int function);
     void _remapAxes(int currentMode, int newMode, int (&newMapping)[maxFunction]);
 
+    void _resetMappingsToDefaults();
+    void _resetChecksToDefaults();
+
     // Override from QThread
     virtual void run();
 

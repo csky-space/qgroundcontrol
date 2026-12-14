@@ -76,26 +76,32 @@ Item {
                 }
             }
 
-        function getBatteryPercentText() {
-            if (!isNaN(battery.percentRemaining.rawValue)) {
-                if (battery.percentRemaining.rawValue > 98.9) {
-                    return qsTr("100%")
-                } else {
-                    return battery.percentRemaining.valueString + battery.percentRemaining.units
+            function getBatteryPercentText() {
+                if (!isNaN(battery.percentRemaining.rawValue)) {
+                    if (battery.percentRemaining.rawValue > 98.9) {
+                        return qsTr("100%")
+                    } else {
+                        return battery.percentRemaining.valueString + battery.percentRemaining.units
+                    }
+                } else if (battery.chargeState.rawValue !== MAVLink.MAV_BATTERY_CHARGE_STATE_UNDEFINED) {
+                    return battery.chargeState.enumStringValue
                 }
-            } else if (battery.chargeState.rawValue !== MAVLink.MAV_BATTERY_CHARGE_STATE_UNDEFINED) {
-                return battery.chargeState.enumStringValue
+                return "- %"
             }
-            return "- %"
-        }
 
-        function getBatteryVoltageText() {
-            if (!isNaN(battery.voltage.rawValue)) {
-                return battery.voltage.valueString + " " + battery.voltage.units
+            function getBatteryVoltageText() {
+                if (!isNaN(battery.voltage.rawValue)) {
+                    return battery.voltage.valueString + " " + battery.voltage.units
+                }
+                return "- V"
             }
-            return "- v"
-        }
 
+            function getBatteryAmperageText() {
+                if (!isNaN(battery.voltage.rawValue)) {
+                    return battery.current.valueString + " " + battery.current.units
+                }
+                return "- A"
+            }
 
             QGCColoredImage {
                 anchors.top:        parent.top
@@ -114,13 +120,19 @@ Item {
                 QGCLabel {
                     text:           getBatteryPercentText()
                     visible:        text !== ""
-                    font.pointSize: ScreenTools.mediumFontPointSize * 0.85
+                    font.pointSize: ScreenTools.mediumFontPointSize * 0.75
                     color:          getBatteryColor()
                 }
                 QGCLabel {
                     text:           getBatteryVoltageText()
                     visible:        text !== ""
-                    font.pointSize: ScreenTools.mediumFontPointSize * 0.85
+                    font.pointSize: ScreenTools.mediumFontPointSize * 0.75
+                    color:          getBatteryColor()
+                }
+                QGCLabel {
+                    text:           getBatteryAmperageText()
+                    visible:        text !== ""
+                    font.pointSize: ScreenTools.mediumFontPointSize * 0.75
                     color:          getBatteryColor()
                 }
             }
