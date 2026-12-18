@@ -3,7 +3,15 @@ include_directories(
 	${CMAKE_CURRENT_SOURCE_DIR}
 	${CMAKE_CURRENT_BINARY_DIR}
 	${Qt5Location_PRIVATE_INCLUDE_DIRS}
+	AntennaController
+	CameraTester
+	DataLossTester
+	DropController
+	EKF
+	ServoController
+	SignalQualityMonitor
 	VideoManager
+	Vibration
 )
 
 set(EXTRA_SRC)
@@ -113,6 +121,28 @@ add_library(qgc
 	stable_headers.h
 	TerrainTile.cc
 	TerrainTile.h
+	AntennaController/AntennaController.cc
+	AntennaController/AntennaController.h
+	CameraTester/CameraTester.cc
+	CameraTester/CameraTester.h
+	DataLossTester/DataLossTester.cc
+	DataLossTester/DataLossTester.h
+	DataLossTester/DataLossTransport.cc
+	DataLossTester/DataLossTransport.h
+	DataLossTester/MessageStats.cc
+	DataLossTester/MessageStats.h
+	DataLossTester/TestMessageInfo.cc
+	DataLossTester/TestMessageInfo.h
+	DataLossTester/TestRecord.cc
+	DataLossTester/TestRecord.h
+	DropController/DropController.cc
+	DropController/DropController.h
+	EKF/EKFController.cc
+	EKF/EKFController.h
+	ServoController/ServoController.cc
+	ServoController/ServoController.h
+	SignalQualityMonitor/SignalQualityMonitor.cc
+	SignalQualityMonitor/SignalQualityMonitor.h
 )
 
 set_source_files_properties(QGCApplication.cc PROPERTIES COMPILE_DEFINITIONS APP_VERSION_STR="${APP_VERSION_STR}")
@@ -151,6 +181,7 @@ endif ()
 add_subdirectory(Terrain)
 add_subdirectory(uas)
 add_subdirectory(Vehicle)
+add_subdirectory(Vibration)
 add_subdirectory(VehicleSetup)
 add_subdirectory(VideoManager)
 add_subdirectory(VideoReceiver)
@@ -189,6 +220,7 @@ target_link_libraries(qgc
 		uas
 		ui
 		Vehicle
+		Vibration
 		VehicleSetup
 		VideoManager
 		z # zlib

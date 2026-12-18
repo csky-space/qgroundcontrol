@@ -37,6 +37,8 @@ add_library(comm
 	SerialLink.h
 	TCPLink.cc
 	TCPLink.h
+	TCPServerLink.cc
+	TCPServerLink.h
 	UdpIODevice.cc
 	UdpIODevice.h
 	UDPLink.cc

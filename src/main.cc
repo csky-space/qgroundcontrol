@@ -19,6 +19,7 @@
 #include <QStringListModel>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSurfaceFormat>
 
 #include "QGC.h"
 #include "QGCApplication.h"
@@ -369,6 +370,16 @@ int main(int argc, char *argv[])
     }
 #endif
 #endif // QT_DEBUG
+
+#ifdef QGC_ENABLE_MALI
+    {
+        // Mali EGL/GLES stacks (e.g. Rockchip RK3576) are OpenGL ES only.
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setRenderableType(QSurfaceFormat::OpenGLES);
+        fmt.setVersion(2, 0);
+        QSurfaceFormat::setDefaultFormat(fmt);
+    }
+#endif
 
     QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
     QGCApplication* app = new QGCApplication(argc, argv, runUnitTests);

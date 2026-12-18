@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.10)
 
 project(QGroundControl LANGUAGES C CXX)
 
+# CSKY fork: enabled unconditionally in qgroundcontrol.pro
+add_definitions(-DQGC_AIRLINK_ENABLED)
+
 include(GNUInstallDirs)
 
 set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug;Release;RelWithDebInfo;MinSizeRel;Coverage")
@@ -13,6 +16,18 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 include(FeatureSummary)
+
+# Optional platform-specific features (default OFF for portability)
+option(QGC_ENABLE_MALI "Enable Mali/EGL (OpenGL ES) specific support (e.g. Rockchip RK3576)" OFF)
+option(QGC_ENABLE_MPP  "Enable Rockchip MPP video specific support" OFF)
+add_feature_info(QGC_ENABLE_MALI QGC_ENABLE_MALI "Enable Mali/EGL (OpenGL ES) specific support")
+add_feature_info(QGC_ENABLE_MPP QGC_ENABLE_MPP "Enable Rockchip MPP video specific support")
+if(QGC_ENABLE_MALI)
+	add_definitions(-DQGC_ENABLE_MALI)
+endif()
+if(QGC_ENABLE_MPP)
+	add_definitions(-DQGC_ENABLE_MPP)
+endif()
 
 if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" OR "${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
         add_compile_options(-Wall -Wextra)
