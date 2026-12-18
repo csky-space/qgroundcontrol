@@ -29,7 +29,6 @@ class QGCImageProvider;
 class UASMessageHandler;
 class QGCPositionManager;
 class VideoManager;
-class SignalQualityMonitor;
 class AntennaController;
 class CameraTester;
 class DataLossTester;
@@ -74,7 +73,6 @@ public:
     FollowMe*                   followMe                () { return _followMe; }
     QGCPositionManager*         qgcPositionManager      () { return _qgcPositionManager; }
     VideoManager*               videoManager            () { return _videoManager; }
-    SignalQualityMonitor*       signalQualityMonitor    () { return _signalQualityMonitor; }
     AntennaController*          antennaController       () { return _antennaController; }
     CameraTester*               cameraTester            () { return _cameraTester; }
     DataLossTester*             dataLossTester          () { return _dataLossTester; }
@@ -121,7 +119,6 @@ private:
     FollowMe*                   _followMe               = nullptr;
     QGCPositionManager*         _qgcPositionManager     = nullptr;
     VideoManager*               _videoManager           = nullptr;
-    SignalQualityMonitor*       _signalQualityMonitor   = nullptr;
     AntennaController*          _antennaController      = nullptr;
     CameraTester*               _cameraTester           = nullptr;
     DataLossTester*             _dataLossTester         = nullptr;

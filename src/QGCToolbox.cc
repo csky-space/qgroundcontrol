@@ -25,7 +25,6 @@
 #include "FollowMe.h"
 #include "PositionManager.h"
 #include "VideoManager.h"
-#include "SignalQualityMonitor/SignalQualityMonitor.h"
 #include "AntennaController/AntennaController.h"
 #include "QmlControls/DialogController.h"
 #include "CameraTester/CameraTester.h"
@@ -76,7 +75,6 @@ QGCToolbox::QGCToolbox(QGCApplication* app)
     _qgcPositionManager     = new QGCPositionManager        (app, this);
     _followMe               = new FollowMe                  (app, this);
     _videoManager           = new VideoManager              (app, this);
-    _signalQualityMonitor   = new SignalQualityMonitor      (app, this);
     _antennaController      = new AntennaController         (app, this);
     _cameraTester           = new CameraTester              (app, this);
     _dataLossTester         = new DataLossTester            (app, this);
@@ -120,7 +118,6 @@ void QGCToolbox::setChildToolboxes(void)
     _followMe->setToolbox(this);
     _qgcPositionManager->setToolbox(this);
     _videoManager->setToolbox(this);
-    _signalQualityMonitor->setToolbox(this);
     _antennaController->setToolbox(this);
     _cameraTester->setToolbox(this);
     _dataLossTester->setToolbox(this);

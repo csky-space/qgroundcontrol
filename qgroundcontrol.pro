@@ -276,7 +276,8 @@ QT += \
     widgets \
     xml \
     texttospeech \
-    core-private
+    core-private \
+    websockets
 
 # Multimedia only used if QVC is enabled
 !contains (DEFINES, QGC_DISABLE_UVC) {
@@ -682,7 +683,12 @@ HEADERS += \
     src/DataLossTester/TestMessageInfo.h \
     src/DataLossTester/TestRecord.h \
     src/DropController/DropController.h \
-    src/SignalQualityMonitor/SignalQualityMonitor.h \
+    src/AntennaController/AntennaSettings.h \
+    src/AntennaController/AntennaAPI.h \
+    src/AntennaController/AntennaEncryption.h \
+    src/AntennaController/AntennaTelemetry.h \
+    src/AntennaController/PersistentSocket.h \
+    src/AntennaController/TelemetryValue.h \
     src/comm/TCPServerLink.h \
     src/EKF/EKFController.h \
     src/QGC.h \
@@ -960,7 +966,12 @@ SOURCES += \
     src/DataLossTester/TestRecord.cc \
     src/DropController/DropController.cc \
     src/comm/TCPServerLink.cc \
-    src/SignalQualityMonitor/SignalQualityMonitor.cc \
+    src/AntennaController/AntennaSettings.cc \
+    src/AntennaController/AntennaAPI.cc \
+    src/AntennaController/AntennaEncryption.cc \
+    src/AntennaController/AntennaTelemetry.cc \
+    src/AntennaController/PersistentSocket.cc \
+    src/AntennaController/TelemetryValue.cc \
     src/EKF/EKFController.cc \
     src/QGC.cc \
     src/QGCApplication.cc \

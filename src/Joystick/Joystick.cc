@@ -1160,7 +1160,6 @@ void Joystick::_resetMappingsToDefaults() {
     }
     emit rcMappingIndexesChanged();
     emit rcMappingInversesChanged();
-
 }
 
 void Joystick::_resetChecksToDefaults() {
@@ -1192,7 +1191,6 @@ void Joystick::_resetChecksToDefaults() {
 void Joystick::resetMappings() {
     _resetMappingsToDefaults();
     _saveRCMappingSettings();
-
 }
 
 void Joystick::resetChecks() {

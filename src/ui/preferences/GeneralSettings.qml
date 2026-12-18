@@ -67,6 +67,12 @@ Rectangle {
     property string gpsDisabled: "Disabled"
     property string gpsUdpPort:  "UDP Port"
 
+    property var  _antennaController:       QGroundControl.antennaController ? QGroundControl.antennaController : null
+    property var  _antennaSettings:         _antennaController ? _antennaController.settings   : null
+    property var  _antennaEncryption:       _antennaController ? _antennaController.encryption : null
+    property var  _antennaApi:              _antennaController ? _antennaController.api        : null
+    property bool _antennaEncryptionLocked: _antennaEncryption ? _antennaEncryption.isLocked : true
+
     readonly property real _internalWidthRatio: 0.8
 
         QGCFlickable {
@@ -569,55 +575,6 @@ Rectangle {
                         }
                     }
 
-                    Item { width: 1; height: _margins; visible: signalQualitySectionLabel.visible }
-                    QGCLabel {
-                        id: signalQualitySectionLabel
-                        text: qsTr("Signal Quality Monitor")
-                    }
-                    Rectangle {
-                        Layout.preferredHeight: signalQualityCol.height + (_margins * 2)
-                        Layout.preferredWidth:  signalQualityCol.width + (_margins * 2)
-                        color:                  qgcPal.windowShade
-                        visible:                signalQualitySectionLabel.visible
-                        Layout.fillWidth:       true
-
-                        ColumnLayout {
-                            id:                         signalQualityCol
-                            anchors.margins:            _margins
-                            anchors.top:                parent.top
-                            anchors.horizontalCenter:   parent.horizontalCenter
-                            spacing:                    _margins
-
-                            GridLayout {
-                                id:         signalQualityGrid
-                                columns:    2
-                                QGCLabel {
-                                    text:       qsTr("Monitor UDP port")
-                                }
-                                QGCTextField {
-                                    id:                     signalQualityPortField
-                                    Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   port.toString(); 
-
-                                    property int port: QGroundControl.signalQualityMonitor ? QGroundControl.signalQualityMonitor.port : 0
-
-                                    onEditingFinished: {
-                                        if (QGroundControl.signalQualityMonitor) {
-                                            QGroundControl.signalQualityMonitor.setPort(parseInt(text));
-                                        }
-                                    }
-
-                                    Connections {
-                                        target:  QGroundControl.signalQualityMonitor ? QGroundControl.signalQualityMonitor : null
-                                        onPortChanged: {
-                                            signalQualityPortField.text = QGroundControl.signalQualityMonitor.port.toString();
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     Item { width: 1; height: _margins; visible: antennaControllerSectionLabel.visible }
                     QGCLabel {
                         id: antennaControllerSectionLabel
@@ -654,100 +611,106 @@ Rectangle {
                             }
 
                             Component.onCompleted: {
-                                if (QGroundControl.antennaController) {
-                                    QGroundControl.antennaController.updateEncryptionStatus()
+                                if (_antennaEncryption) {
+                                    _antennaEncryption.updateStatus()
                                 }
                             }
 
                             onVisibleChanged: {
-                                if (visible && QGroundControl.antennaController) {
-                                    QGroundControl.antennaController.updateEncryptionStatus()
+                                if (visible && _antennaEncryption) {
+                                    _antennaEncryption.updateStatus()
                                 }
                             }
 
                             GridLayout {
                                 id:         antennaControllerGrid
                                 columns:    2
+
                                 QGCLabel {
-                                    text:       qsTr("Address")
+                                    text: qsTr("Address")
                                 }
                                 QGCTextField {
                                     id:                     antennaControllerAddressField
                                     Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   address;
+                                    text:                   address
 
-                                    property var address: QGroundControl.antennaController ? QGroundControl.antennaController.address : "192.168.2.2"
+                                    property var address: _antennaSettings ? _antennaSettings.address : "192.168.144.2"
 
                                     onEditingFinished: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.setAddress(text);
+                                        if (_antennaSettings) {
+                                            _antennaSettings.address = text
                                         }
                                     }
 
                                     Connections {
-                                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                                        onAddressChanged: {
-                                            antennaControllerAddressField.text = QGroundControl.antennaController.address;
+                                        target: _antennaSettings
+                                        function onAddressChanged() {
+                                            if (!antennaControllerAddressField.activeFocus) {
+                                                antennaControllerAddressField.text = _antennaSettings.address
+                                            }
                                         }
                                     }
                                 }
 
                                 QGCLabel {
-                                    text:       qsTr("Port")
+                                    text: qsTr("Port")
                                 }
                                 QGCTextField {
                                     id:                     antennaControllerPortField
                                     Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   QGroundControl.antennaController ? QGroundControl.antennaController.port : "8000"
+                                    text:                   _antennaSettings ? _antennaSettings.port : "8000"
                                     enabled:                false
                                 }
 
                                 QGCLabel {
-                                    text:       qsTr("Login")
+                                    text: qsTr("Login")
                                 }
                                 QGCTextField {
                                     id:                     antennaControllerLoginField
                                     Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   login;
+                                    text:                   login
 
-                                    property var login: QGroundControl.antennaController ? QGroundControl.antennaController.login : "Operator"
+                                    property var login: _antennaSettings ? _antennaSettings.login : "Operator"
 
                                     onEditingFinished: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.setLogin(text);
+                                        if (_antennaSettings) {
+                                            _antennaSettings.login = text
                                         }
                                     }
 
                                     Connections {
-                                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                                        onLoginChanged: {
-                                            antennaControllerLoginField.text = QGroundControl.antennaController.login;
+                                        target: _antennaSettings
+                                        function onLoginChanged() {
+                                            if (!antennaControllerLoginField.activeFocus) {
+                                                antennaControllerLoginField.text = _antennaSettings.login
+                                            }
                                         }
                                     }
                                 }
 
                                 QGCLabel {
-                                    text:       qsTr("Password")
+                                    text: qsTr("Password")
                                 }
                                 QGCTextField {
                                     id:                     antennaControllerPasswordField
                                     Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   password;
+                                    text:                   password
                                     echoMode:               TextInput.Password
 
-
-                                    property var password: QGroundControl.antennaController ? QGroundControl.antennaController.password : ""
+                                    property var password: _antennaSettings ? _antennaSettings.password : ""
 
                                     onEditingFinished: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.setPassword(text);
+                                        if (_antennaSettings) {
+                                            _antennaSettings.password = text
                                         }
                                     }
 
                                     Connections {
-                                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                                        onPasswordChanged: {
-                                            antennaControllerPasswordField.text = QGroundControl.antennaController.password;
+                                        target: _antennaSettings
+                                        function onPasswordChanged() {
+                                            if (!antennaControllerPasswordField.activeFocus) {
+                                                antennaControllerPasswordField.text = _antennaSettings.password
+                                            }
                                         }
                                     }
                                 }
@@ -755,8 +718,8 @@ Rectangle {
                                 QGCButton {
                                     text: "Reset Access"
                                     onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.resetAccessSettings();
+                                        if (_antennaSettings) {
+                                            _antennaSettings.resetConnectionSettings()
                                         }
                                     }
                                 }
@@ -772,49 +735,53 @@ Rectangle {
                                 }
 
                                 QGCLabel {
-                                    text:       qsTr("Min Angle")
+                                    text: qsTr("Min Angle")
                                 }
                                 QGCTextField {
                                     id:                     antennaControllerMinAngleField
                                     Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   minAngle;
+                                    text:                   minAngle
 
-                                    property var minAngle: QGroundControl.antennaController ? QGroundControl.antennaController.minAngle : "-165"
+                                    property var minAngle: _antennaSettings ? _antennaSettings.minAngle : -165
 
                                     onEditingFinished: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.setMinAngle(parseInt(text));
+                                        if (_antennaSettings) {
+                                            _antennaSettings.minAngle = parseInt(text)
                                         }
                                     }
 
                                     Connections {
-                                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                                        onMinAngleChanged: {
-                                            antennaControllerMinAngleField.text = QGroundControl.antennaController.minAngle;
+                                        target: _antennaSettings
+                                        function onMinAngleChanged() {
+                                            if (!antennaControllerMinAngleField.activeFocus) {
+                                                antennaControllerMinAngleField.text = _antennaSettings.minAngle
+                                            }
                                         }
                                     }
                                 }
 
                                 QGCLabel {
-                                    text:       qsTr("Max Angle")
+                                    text: qsTr("Max Angle")
                                 }
                                 QGCTextField {
                                     id:                     antennaControllerMaxAngleField
                                     Layout.preferredWidth:  _comboFieldWidth
-                                    text:                   maxAngle;
+                                    text:                   maxAngle
 
-                                    property var maxAngle: QGroundControl.antennaController ? QGroundControl.antennaController.maxAngle : "165"
+                                    property var maxAngle: _antennaSettings ? _antennaSettings.maxAngle : 165
 
                                     onEditingFinished: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.setMaxAngle(text);
+                                        if (_antennaSettings) {
+                                            _antennaSettings.maxAngle = parseInt(text)
                                         }
                                     }
 
                                     Connections {
-                                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                                        onMaxAngleChanged: {
-                                            antennaControllerMaxAngleField.text = QGroundControl.antennaController.maxAngle;
+                                        target: _antennaSettings
+                                        function onMaxAngleChanged() {
+                                            if (!antennaControllerMaxAngleField.activeFocus) {
+                                                antennaControllerMaxAngleField.text = _antennaSettings.maxAngle
+                                            }
                                         }
                                     }
                                 }
@@ -822,8 +789,8 @@ Rectangle {
                                 QGCButton {
                                     text: "Reset Config"
                                     onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.resetConfiguration();
+                                        if (_antennaSettings) {
+                                            _antennaSettings.resetControlSettings()
                                         }
                                     }
                                 }
@@ -846,8 +813,8 @@ Rectangle {
                                         text: qsTr("RX encryption (GCS):")
                                     }
                                     QGCLabel {
-                                        text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
-                                        color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.rxEncryptionState : -1)
+                                        text:  antennaControllerCol.encryptionStateText(_antennaEncryption ? _antennaEncryption.rxState : -1)
+                                        color: antennaControllerCol.encryptionStateColor(_antennaEncryption ? _antennaEncryption.rxState : -1)
                                         font.bold: true
                                     }
 
@@ -855,19 +822,18 @@ Rectangle {
                                         text: qsTr("TX encryption (Vehicle):")
                                     }
                                     QGCLabel {
-                                        text:  antennaControllerCol.encryptionStateText(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
-                                        color: antennaControllerCol.encryptionStateColor(QGroundControl.antennaController ? QGroundControl.antennaController.txEncryptionState : -1)
+                                        text:  antennaControllerCol.encryptionStateText(_antennaEncryption ? _antennaEncryption.txState : -1)
+                                        color: antennaControllerCol.encryptionStateColor(_antennaEncryption ? _antennaEncryption.txState : -1)
                                         font.bold: true
                                     }
                                 }
 
                                 QGCButton {
                                     text:             qsTr("Refresh encryption status")
-                                    enabled:          QGroundControl.antennaController && !QGroundControl.antennaController.isBusy
-                                    onClicked:        QGroundControl.antennaController.updateEncryptionStatus()
+                                    enabled:          _antennaEncryption && !_antennaEncryptionLocked
+                                    onClicked:        _antennaEncryption.updateStatus()
                                     Layout.fillWidth: true
                                 }
-
 
                                 QGCLabel {
                                     text: "PIN:"
@@ -877,100 +843,74 @@ Rectangle {
                                     id:                pinField
                                     Layout.columnSpan: 1
                                     Layout.fillWidth:  true
-                                    text:              QGroundControl.antennaController.encryptionPin
+                                    text:              _antennaEncryption ? _antennaEncryption.pin : ""
                                     placeholderText:   qsTr("Random 5-digit code")
                                     inputMethodHints:  Qt.ImhDigitsOnly
 
-                                    onEditingFinished: QGroundControl.antennaController.encryptionPin = text
+                                    onEditingFinished: {
+                                        if (_antennaEncryption) {
+                                            _antennaEncryption.pin = text
+                                        }
+                                    }
 
                                     Connections {
-                                        target: QGroundControl.antennaController
-                                        function onEncryptionPinChanged() {
-                                            if (!pinField.activeFocus) {
-                                                pinField.text = QGroundControl.antennaController.encryptionPin
+                                        target: _antennaEncryption
+                                        function onPinChanged() {
+                                            if (!pinField.activeFocus && _antennaEncryption) {
+                                                pinField.text = _antennaEncryption.pin
                                             }
                                         }
                                     }
                                 }
 
                                 QGCButton {
-                                    text:             "Disable Encryption"
-                                    enabled:          !QGroundControl.antennaController.isBusy &&
-                                                      QGroundControl.antennaController &&
-                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Enabled &&
-                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Enabled
+                                    text:    qsTr("Disable Encryption")
+                                    enabled: _antennaEncryption && !_antennaEncryptionLocked &&
+                                             _antennaEncryption.txState === _antennaEncryption.Enabled &&
+                                             _antennaEncryption.rxState === _antennaEncryption.Enabled
                                     Layout.fillWidth: true
-                                    onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.disableEncryption();
-                                        }
-                                    }
+                                    onClicked: _antennaEncryption.disableEncryption()
                                 }
 
                                 QGCButton {
-                                    text:             "Enable Encryption"
-                                    enabled:          !QGroundControl.antennaController.isBusy &&
-                                                      QGroundControl.antennaController &&
-                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Disabled &&
-                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Disabled
+                                    text:    qsTr("Enable Encryption")
+                                    enabled: _antennaEncryption && !_antennaEncryptionLocked &&
+                                             _antennaEncryption.txState === _antennaEncryption.Disabled &&
+                                             _antennaEncryption.rxState === _antennaEncryption.Disabled
                                     Layout.fillWidth: true
-                                    onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.enableEncryption();
-                                        }
-                                    }
+                                    onClicked: _antennaEncryption.enableEncryption()
                                 }
 
                                 QGCButton {
-                                    text:             "Disable Transmitter Encryption"
-                                    enabled:          !QGroundControl.antennaController.isBusy &&
-                                                      QGroundControl.antennaController &&
-                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Enabled
+                                    text:    qsTr("Disable Transmitter Encryption")
+                                    enabled: _antennaEncryption && !_antennaEncryptionLocked &&
+                                             _antennaEncryption.txState === _antennaEncryption.Enabled
                                     Layout.fillWidth: true
-                                    onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.disableTxEncryption();
-                                        }
-                                    }
+                                    onClicked: _antennaEncryption.disableTxEncryption()
                                 }
 
                                 QGCButton {
-                                    text:             "Enable Transmitter Encryption"
-                                    enabled:          !QGroundControl.antennaController.isBusy &&
-                                                      QGroundControl.antennaController &&
-                                                      QGroundControl.antennaController.txEncryptionState === AntennaController.EncryptionState.Disabled
+                                    text:    qsTr("Enable Transmitter Encryption")
+                                    enabled: _antennaEncryption && !_antennaEncryptionLocked &&
+                                             _antennaEncryption.txState === _antennaEncryption.Disabled
                                     Layout.fillWidth: true
-                                    onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.enableTxEncryption();
-                                        }
-                                    }
+                                    onClicked: _antennaEncryption.enableTxEncryption()
                                 }
 
                                 QGCButton {
-                                    text:             "Disable Receiver Encryption"
-                                    enabled:          !QGroundControl.antennaController.isBusy &&
-                                                      QGroundControl.antennaController &&
-                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Enabled
+                                    text:    qsTr("Disable Receiver Encryption")
+                                    enabled: _antennaEncryption && !_antennaEncryptionLocked &&
+                                             _antennaEncryption.rxState === _antennaEncryption.Enabled
                                     Layout.fillWidth: true
-                                    onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.disableRxEncryption();
-                                        }
-                                    }
+                                    onClicked: _antennaEncryption.disableRxEncryption()
                                 }
 
                                 QGCButton {
-                                    text:             "Enable Receiver Encryption"
-                                    enabled:          !QGroundControl.antennaController.isBusy &&
-                                                      QGroundControl.antennaController &&
-                                                      QGroundControl.antennaController.rxEncryptionState === AntennaController.EncryptionState.Disabled
+                                    text:    qsTr("Enable Receiver Encryption")
+                                    enabled: _antennaEncryption && !_antennaEncryptionLocked &&
+                                             _antennaEncryption.rxState === _antennaEncryption.Disabled
                                     Layout.fillWidth: true
-                                    onClicked: {
-                                        if (QGroundControl.antennaController) {
-                                            QGroundControl.antennaController.enableRxEncryption();
-                                        }
-                                    }
+                                    onClicked: _antennaEncryption.enableRxEncryption()
                                 }
 
                                 QGCButton {
@@ -979,9 +919,7 @@ Rectangle {
                                     text: pinHistoryPanel.visible
                                           ? qsTr("▼ PIN history")
                                           : qsTr("▶ PIN history (%1)").arg(
-                                                QGroundControl.antennaController
-                                                  ? QGroundControl.antennaController.pinHistory.length
-                                                  : 0)
+                                                _antennaEncryption ? _antennaEncryption.pinHistory.length : 0)
                                     onClicked: pinHistoryPanel.visible = !pinHistoryPanel.visible
                                 }
 
@@ -993,9 +931,7 @@ Rectangle {
                                     spacing:           ScreenTools.defaultFontPixelHeight * 0.25
 
                                     Repeater {
-                                        model: QGroundControl.antennaController
-                                               ? QGroundControl.antennaController.pinHistory
-                                               : []
+                                        model: _antennaEncryption ? _antennaEncryption.pinHistory : []
 
                                         delegate: RowLayout {
                                             Layout.fillWidth: true
@@ -1034,8 +970,7 @@ Rectangle {
 
                                     QGCLabel {
                                         Layout.fillWidth: true
-                                        visible: QGroundControl.antennaController
-                                                 && QGroundControl.antennaController.pinHistory.length === 0
+                                        visible: _antennaEncryption && _antennaEncryption.pinHistory.length === 0
                                         text:    qsTr("No PIN history")
                                         opacity: 0.6
                                     }
