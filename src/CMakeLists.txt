@@ -143,6 +143,12 @@ add_library(qgc
 	ServoController/ServoController.h
 	SignalQualityMonitor/SignalQualityMonitor.cc
 	SignalQualityMonitor/SignalQualityMonitor.h
+	RCMappingManager/RCMappingManager.cc
+	RCMappingManager/RCMappingManager.h
+	RCMappingManager/RCMappingSourceType.cc
+	RCMappingManager/RCMappingSourceType.h
+	RCMappingManager/RCRangeMapper.cc
+	RCMappingManager/RCRangeMapper.h
 )
 
 set_source_files_properties(QGCApplication.cc PROPERTIES COMPILE_DEFINITIONS APP_VERSION_STR="${APP_VERSION_STR}")
