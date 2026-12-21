@@ -111,7 +111,7 @@ ColumnLayout {
                                 rcMappingManager.setOptionIndex(index, newIndex);
                             }
                         }
-                        
+
                         Rectangle {
                             height:           28
                             width:            200
@@ -159,6 +159,79 @@ ColumnLayout {
 
                             onClicked:  {
                                 rcMappingManager.resetMapping(index);
+                            }
+                        }
+
+                        QGCCheckBox {
+                            id:      baseMappingCheckCheck
+                            text:    qsTr("ON Check")
+                            checked: rcMappingManager.checks[index]
+                            enabled: baseMappingRow.isValid && !baseMappingRow.calibrating
+                            Layout.alignment: Qt.AlignVCenter
+
+                            onClicked: {
+                                rcMappingManager.setCheck(index, checked);
+                            }
+
+                            Connections {
+                                target: rcMappingManager
+                                onChecksChanged: {
+                                    baseMappingCheckCheck.checked = rcMappingManager.checks[index];
+                                }
+                            }
+                        }
+
+                        QGCLabel {
+                            text: qsTr("Min:")
+                            visible: rcMappingManager.checks[index]
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+
+                        QGCTextField {
+                            id:      baseCheckMinField
+                            text:    rcMappingManager.checkMins[index]
+                            visible: rcMappingManager.checks[index]
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
+                            Layout.alignment: Qt.AlignVCenter
+
+                            onEditingFinished: {
+                                let value = parseFloat(text);
+                                rcMappingManager.setCheckMin(index, isNaN(value) ? 1000 : value);
+                            }
+
+                            Connections {
+                                target: rcMappingManager
+                                onCheckMinsChanged: {
+                                    baseCheckMinField.text = rcMappingManager.checkMins[index];
+                                }
+                            }
+                        }
+
+                        QGCLabel {
+                            text: qsTr("Max:")
+                            visible: rcMappingManager.checks[index]
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+
+                        QGCTextField {
+                            id:      baseCheckMaxField
+                            text:    rcMappingManager.checkMaxs[index]
+                            visible: rcMappingManager.checks[index]
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
+                            Layout.alignment: Qt.AlignVCenter
+
+                            onEditingFinished: {
+                                let value = parseFloat(text);
+                                rcMappingManager.setCheckMax(index, isNaN(value) ? 2000 : value);
+                            }
+
+                            Connections {
+                                target: rcMappingManager
+                                onCheckMaxsChanged: {
+                                    baseCheckMaxField.text = rcMappingManager.checkMaxs[index];
+                                }
                             }
                         }
                     }
@@ -354,7 +427,7 @@ ColumnLayout {
                                 enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
 
                                 onClicked: {
-                                    rcMappingManager.setIsReversed(index, checked)  
+                                    rcMappingManager.setIsReversed(index, checked)
                                 }
 
                                 Connections {
@@ -372,7 +445,7 @@ ColumnLayout {
                                 enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
 
                                 onClicked: {
-                                    rcMappingManager.setIsClamping(index, checked)  
+                                    rcMappingManager.setIsClamping(index, checked)
                                 }
 
                                 Connections {
@@ -430,18 +503,110 @@ ColumnLayout {
                                 rcMappingManager.resetMapping(index);
                             }
                         }
+
+                        ColumnLayout {
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing:          2
+
+                            QGCCheckBox {
+                                id:      mappingCheckCheck
+                                text:    qsTr("ON Check")
+                                checked: rcMappingManager.checks[index]
+                                enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+
+                                onClicked: {
+                                    rcMappingManager.setCheck(index, checked);
+                                }
+
+                                Connections {
+                                    target: rcMappingManager
+                                    onChecksChanged: {
+                                        mappingCheckCheck.checked = rcMappingManager.checks[index];
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                spacing: 5
+                                visible: rcMappingManager.checks[index]
+                                Layout.alignment: Qt.AlignVCenter
+
+                                QGCLabel {
+                                    text: qsTr("Min:")
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                QGCTextField {
+                                    id:      advCheckMinField
+                                    text:    rcMappingManager.checkMins[index]
+                                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
+                                    Layout.alignment: Qt.AlignVCenter
+
+                                    onEditingFinished: {
+                                        let value = parseFloat(text);
+                                        rcMappingManager.setCheckMin(index, isNaN(value) ? 1000 : value);
+                                    }
+
+                                    Connections {
+                                        target: rcMappingManager
+                                        onCheckMinsChanged: {
+                                            advCheckMinField.text = rcMappingManager.checkMins[index];
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                spacing: 5
+                                visible: rcMappingManager.checks[index]
+                                Layout.alignment: Qt.AlignVCenter
+
+                                QGCLabel {
+                                    text: qsTr("Max:")
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                QGCTextField {
+                                    id:      advCheckMaxField
+                                    text:    rcMappingManager.checkMaxs[index]
+                                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
+                                    Layout.alignment: Qt.AlignVCenter
+
+                                    onEditingFinished: {
+                                        let value = parseFloat(text);
+                                        rcMappingManager.setCheckMax(index, isNaN(value) ? 2000 : value);
+                                    }
+
+                                    Connections {
+                                        target: rcMappingManager
+                                        onCheckMaxsChanged: {
+                                            advCheckMaxField.text = rcMappingManager.checkMaxs[index];
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
     RowLayout {
         QGCButton {
             id:         resetMappingsButton
             text:       qsTr("Reset Mappings")
             width:      ScreenTools.defaultFontPixelWidth * 15
             onClicked:  {
-                rcMappingManager.resetToDefault();
+                rcMappingManager.resetMappingsToDefault();
+            }
+        }
+        QGCButton {
+            id:         resetChecksButton
+            text:       qsTr("Reset Checks")
+            width:      ScreenTools.defaultFontPixelWidth * 15
+            onClicked:  {
+                rcMappingManager.resetChecksToDefault();
             }
         }
     }

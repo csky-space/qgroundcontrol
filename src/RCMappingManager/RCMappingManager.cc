@@ -1,3 +1,4 @@
+
 #include "RCMappingManager.h"
 #include "RCMappingSourceType.h"
 #include "QGCApplication.h"
@@ -9,18 +10,6 @@
 #include "Joystick.h"
 
 Q_LOGGING_CATEGORY(RCMappingManagerLog, "RCMappingManagerLog")
-
-const char* RCMappingManager::_settingsGroup = "RCMappingManager";
-const char* RCMappingManager::_isAdvancedModeKey = "MappingManagerAdvancedMode"; 
-const char* RCMappingManager::_sourceIndexKey =  "Mapping%1SourceIndex";
-const char* RCMappingManager::_optionIndexKey =  "Mapping%1OptionIndex";
-const char* RCMappingManager::_manualSetFlagKey = "Mapping%1ManualSet";
-const char* RCMappingManager::_inMinKey = "Mapping%1InMin";
-const char* RCMappingManager::_inMaxKey = "Mapping%1InMax";
-const char* RCMappingManager::_outMinKey = "Mapping%1OutMin";
-const char* RCMappingManager::_outMaxKey = "Mapping%1OutMax";
-const char* RCMappingManager::_isReversedKey = "Mapping%1IsReversed";
-const char* RCMappingManager::_isClampingKey = "Mapping%1IsClamping";
 
 RCMappingManager::RCMappingManager(Joystick* joystick)
     : _joystick(joystick)
@@ -112,42 +101,6 @@ float RCMappingManager::getMappedValue(int mappingIndex, float defaultValue, boo
     return defaultValue;
 }
 
-int RCMappingManager::mappingsCount() const {
-    return _mappersModel.size();
-}
-
-bool RCMappingManager::isAdvancedMode() const {
-    return _isAdvancedMode;
-}
-
-QStringList RCMappingManager::sourcesList() const {
-    return _sourcesList;
-}
-
-QVector<QStringList> RCMappingManager::optionsList() const {
-    return _optionsList;
-}
-
-QVector<int> RCMappingManager::sourceIndexes() const {
-    return _sourceIndexes;
-}
-
-QVector<int> RCMappingManager::optionIndexes() const {
-    return _optionIndexes;
-}
-
-QVariantList RCMappingManager::mappersModel() const {
-    return _mappersModel;
-}
-
-QVector<bool> RCMappingManager::manualSetFlags() const {
-    return _manualSetFlags;
-}
-
-QVector<int> RCMappingManager::calibrationSeconds() const {
-    return _calibrationSeconds;
-}
-
 void RCMappingManager::setAdvancedMode(bool state) {
     _isAdvancedMode = state;
     emit isAdvancedModeChanged();
@@ -208,6 +161,14 @@ void RCMappingManager::setManualSetFlag(int mappingIndex, bool state) {
 }
 
 void RCMappingManager::resetToDefault(bool save) {
+    resetChecksToDefault(false);
+    resetMappingsToDefault(false);
+    if (save) {
+        _saveSettings();
+    }
+}
+
+void RCMappingManager::resetMappingsToDefault(bool save) {
     for (int32_t mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
         if (mappingIndex < 8) {
             _sourceIndexes[mappingIndex] = static_cast<int32_t>(RCMappingSourceType::JoystickAxis);
@@ -226,6 +187,36 @@ void RCMappingManager::resetToDefault(bool save) {
 
     emit sourceIndexesChanged();
     emit optionIndexesChanged();
+
+    if (save) {
+        _saveSettings();
+    }
+}
+
+void RCMappingManager::resetChecksToDefault(bool save) {
+    _checks.resize(cMaxRcChannels);
+    _checkMins.resize(cMaxRcChannels);
+    _checkMaxs.resize(cMaxRcChannels);
+
+    for (int32_t mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
+        _checks[mappingIndex] = false;
+        _checkMins[mappingIndex] = 1000;
+        _checkMaxs[mappingIndex] = 2000;
+    }
+
+    _checks[4] = true;
+    _checkMins[4] = 950;
+    _checkMaxs[4] = 1050;
+    _checks[5] = true;
+    _checkMins[5] = 950;
+    _checkMaxs[5] = 1050;
+    _checks[7] = true;
+    _checkMins[7] = 950;
+    _checkMaxs[7] = 1050;
+
+    emit checksChanged();
+    emit checkMinsChanged();
+    emit checkMaxsChanged();
 
     if (save) {
         _saveSettings();
@@ -252,6 +243,10 @@ void RCMappingManager::_saveSettings() {
         settings.setValue(QString(_outMaxKey).arg(mappingIndex), mapper->outMax());
         settings.setValue(QString(_isReversedKey).arg(mappingIndex), mapper->isReversed());
         settings.setValue(QString(_isClampingKey).arg(mappingIndex), mapper->IsClamping());
+
+        settings.setValue(QString(_isCheckKey).arg(mappingIndex), _checks[mappingIndex]);
+        settings.setValue(QString(_isCheckMinKey).arg(mappingIndex), _checkMins[mappingIndex]);
+        settings.setValue(QString(_isCheckMaxKey).arg(mappingIndex), _checkMaxs[mappingIndex]);
     }
 }
 
@@ -280,6 +275,10 @@ void RCMappingManager::_loadSettings() {
 
         bool IsClamping = settings.value(QString(_isClampingKey).arg(mappingIndex), mapper->IsClamping()).toBool();
         mapper->setIsClamping(IsClamping);
+
+        _checks[mappingIndex] = settings.value(QString(_isCheckKey).arg(mappingIndex), _checks[mappingIndex]).toBool();
+        _checkMins[mappingIndex] = settings.value(QString(_isCheckMinKey).arg(mappingIndex), _checkMins[mappingIndex]).toFloat();
+        _checkMaxs[mappingIndex] = settings.value(QString(_isCheckMaxKey).arg(mappingIndex), _checkMaxs[mappingIndex]).toFloat();
     }
 
     _updateMappings();
@@ -439,6 +438,111 @@ void RCMappingManager::setIsClamping(int mappingIndex, bool state) {
     mapper->setIsClamping(state);
 
     _saveSettings();
+}
+
+void RCMappingManager::setCheck(int mappingIndex, bool state) {
+    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
+        qCWarning(RCMappingManagerLog) << "setCheck: Mapping index out of range:" << mappingIndex;
+        return;
+    }
+
+    if (_checks[mappingIndex] == state) {
+        return;
+    }
+
+    _checks[mappingIndex] = state;
+    emit checksChanged();
+
+    _saveSettings();
+}
+
+void RCMappingManager::setCheckMin(int mappingIndex, float value) {
+    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
+        qCWarning(RCMappingManagerLog) << "setCheckMin: Mapping index out of range:" << mappingIndex;
+        return;
+    }
+
+    _checkMins[mappingIndex] = value;
+    emit checkMinsChanged();
+
+    _saveSettings();
+}
+
+void RCMappingManager::setCheckMax(int mappingIndex, float value) {
+    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
+        qCWarning(RCMappingManagerLog) << "setCheckMax: Mapping index out of range:" << mappingIndex;
+        return;
+    }
+
+    _checkMaxs[mappingIndex] = value;
+    emit checkMaxsChanged();
+
+    _saveSettings();
+}
+
+QString RCMappingManager::getValidationErrorString() {
+    auto getInputName = [this](qint32 channelIndex) -> QString {
+        static const std::array<QString, 8> inputNames = {
+            "Ось 0", "Ось 1", "Ось 2", "Ось 3",
+            "E",     "B",     "S2",    "C",
+        };
+
+        if (!_isMappingValid(channelIndex)) {
+            return QString("Не назначено");
+        }
+
+        const auto sourceType = static_cast<RCMappingSourceType>(_sourceIndexes[channelIndex]);
+        const qint32 optionIndex = _optionIndexes[channelIndex];
+
+        qint32 nameIndex = -1;
+        switch (sourceType) {
+        case RCMappingSourceType::JoystickAxis:
+            nameIndex = optionIndex;
+            break;
+        case RCMappingSourceType::JoystickButton:
+            nameIndex = 8 + optionIndex;
+            break;
+        default:
+            break;
+        }
+
+        if (nameIndex >= 0 && nameIndex < static_cast<qint32>(inputNames.size())) {
+            return inputNames[nameIndex];
+        }
+
+        switch (sourceType) {
+        case RCMappingSourceType::JoystickAxis:
+            return QString("Ось %1").arg(optionIndex);
+        case RCMappingSourceType::JoystickButton:
+            return QString("Кнопка %1").arg(optionIndex);
+        default:
+            return QString::number(optionIndex);
+        }
+    };
+
+    QString str;
+    for (qint32 i = 0; i < cMaxRcChannels; i++) {
+        if (!_checks[i]) {
+            continue;
+        }
+
+        const float value = getMappedValue(i);
+        if (value < _checkMins[i] || value > _checkMaxs[i]) {
+            const QString name = getInputName(i);
+
+            const QString line = QString(
+                                     "RC канал %1 получает данные от элемента управления '%2', "
+                                     "значение которого '%3' выходит за допустимый диапазон [%4; %5].\n")
+                                     .arg(i + 1)
+                                     .arg(name)
+                                     .arg(value)
+                                     .arg(static_cast<qint16>(_checkMins[i]))
+                                     .arg(static_cast<qint16>(_checkMaxs[i]));
+
+            str += line;
+        }
+    }
+    return str;
 }
 
 void RCMappingManager::resetMapping(int mappingIndex, bool save) {

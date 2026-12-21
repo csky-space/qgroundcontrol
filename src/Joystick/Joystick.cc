@@ -536,35 +536,6 @@ void Joystick::run()
     _close();
 }
 
-QString Joystick::_getValidationErrorString() const {
-    std::function<QString(qint32)> getInputName = [](qint32 index) {
-        static const std::array<QString, 8> inputNames = {
-            "Ось 0", "Ось 1", "Ось 2", "Ось 3",
-            "E", "B", "S2", "C",
-        };
-        if (index < 0 || index >= inputNames.size()) {
-            return QString::number(index);
-        }
-        return inputNames[index];
-    };
-
-    QString str = "";
-    for (qint32 i = 0; i < _rcMappingChecks.size(); i++){
-        if (!_rcMappingChecks[i]) {
-            continue;
-        }
-        qint16 value = _getMappedRCValue(i);
-        if (value < _rcMappingCheckMins[i] || value > _rcMappingCheckMaxs[i]) {
-            qint32 mappingIndex = _rcMappingIndexes[i];
-            QString name = getInputName(mappingIndex);
-            QString line =  QString("RC канал %1 получает данные от элемента управления '%2', значение которого '%3' выходит за допустимый диапазон [%4; %5].\n")
-                               .arg(i + 1).arg(name).arg(value).arg(_rcMappingCheckMins[i]).arg(_rcMappingCheckMaxs[i]);
-            str += line;
-        }
-    }
-    return str;
-}
-
 void Joystick::_handleButtons()
 {
     int lastBbuttonValues[256];
@@ -824,27 +795,6 @@ void Joystick::_handleAxis()
     }
 }
 
-qint16 Joystick::_getMappedRCValue(quint16 rcChannelIndex) const {
-    int mappedIndex = _rcMappingIndexes[rcChannelIndex];
-    if (mappedIndex < 0) {
-        return 1000;
-    }
-    if (mappedIndex < _axisCount) {
-        qint16 axisValue = static_cast<qint16>(_rgAxisValues[mappedIndex]);
-        if (_rcMappingInverses[rcChannelIndex]) {
-            if (axisValue == INT16_MIN) axisValue = INT16_MAX;
-            else axisValue = -axisValue;
-        }
-        return static_cast<qint16>(jcastToNewRange(axisValue, INT16_MIN, INT16_MAX, 1000, 2000));
-    }
-    if (mappedIndex < cMaxRcChannels) {
-        int buttonIndex = mappedIndex - _axisCount;
-        bool buttonState = static_cast<bool>(_rgButtonValues[buttonIndex] > 0) != _rcMappingInverses[rcChannelIndex];
-        return static_cast<qint16>(jcastToNewRange(buttonState, 0, 1, 1000, 2000));
-    }
-    return 1000;
-}
-
 void Joystick::_remapAndSendRC() {
     std::array<int16_t, cMaxRcChannels> mappedChannels;
 
@@ -1061,87 +1011,9 @@ RCMappingManager* Joystick::rcMappingManager() const {
     return _rcMappingManager;
 }
 
-void Joystick::setRCMappingChecks(QList<bool> values) {
-    if (values.size() != _rcMappingChecks.size()) {
-        qCWarning(JoystickLog) << "Invalid RCMappingChecks count:" << values.size();
-        return;
-    }
-    _rcMappingChecks = values;
-    _saveRCMappingSettings();
-}
-
-void Joystick::setRCMappingCheckMins(QList<qint16> values) {
-    if (values.size() != _rcMappingCheckMins.size()) {
-        qCWarning(JoystickLog) << "Invalid RCMappingCheckMins count:" << values.size();
-        return;
-    }
-    _rcMappingCheckMins = values;
-    _saveRCMappingSettings();
-}
-
-void Joystick::setRCMappingCheckMaxs(QList<qint16> values) {
-    if (values.size() != _rcMappingCheckMaxs.size()) {
-        qCWarning(JoystickLog) << "Invalid RCMappingCheckMaxs count:" << values.size();
-        return;
-    }
-    _rcMappingCheckMaxs = values;
-    _saveRCMappingSettings();
-}
-
-void Joystick::_resetMappingsToDefaults() {
-    _rcMappingIndexes.clear();
-    _rcMappingInverses.clear();
-    _rcMappingIndexes.reserve(cMaxRcChannels);
-    _rcMappingInverses.reserve(cMaxRcChannels);
-    while (_rcMappingIndexes.size() < cMaxRcChannels) {
-        _rcMappingIndexes.push_back(_rcMappingIndexes.size());
-        _rcMappingInverses.push_back(false);
-    }
-    emit rcMappingIndexesChanged();
-    emit rcMappingInversesChanged();
-
-}
-
-void Joystick::_resetChecksToDefaults() {
-    _rcMappingChecks.clear();
-    _rcMappingCheckMins.clear();
-    _rcMappingCheckMaxs.clear();
-    _rcMappingChecks.reserve(cMaxRcChannels);
-    _rcMappingCheckMins.reserve(cMaxRcChannels);
-    _rcMappingCheckMaxs.reserve(cMaxRcChannels);
-    while (_rcMappingChecks.size() < cMaxRcChannels) {
-        _rcMappingChecks.push_back(false);
-        _rcMappingCheckMins.push_back(1000);
-        _rcMappingCheckMaxs.push_back(2000);
-    }
-
-    _rcMappingChecks[4] = true;
-    _rcMappingCheckMins[4] = 950;
-    _rcMappingCheckMaxs[4] = 1050;
-    _rcMappingChecks[5] = true;
-    _rcMappingCheckMins[5] = 950;
-    _rcMappingCheckMaxs[5] = 1050;
-    _rcMappingChecks[7] = true;
-    _rcMappingCheckMins[7] = 950;
-    _rcMappingCheckMaxs[7] = 1050;
-
-    emit rcMappingChecksChanged();
-}
-
-void Joystick::resetMappings() {
-    _resetMappingsToDefaults();
-    _saveRCMappingSettings();
-
-}
-
-void Joystick::resetChecks() {
-    _resetChecksToDefaults();
-    _saveRCMappingSettings();
-}
-
 void Joystick::setIsSendingRC(bool enabled) {
     if (enabled) {
-        QString errorString = _getValidationErrorString();
+        QString errorString = _rcMappingManager->getValidationErrorString();
         if (errorString.length() > 0) {
             qCDebug(JoystickLog) << "Enabling RC is unsafe. Requesting confirmation from user.";
             errorString += "\nВсё равно включить отправку RC?\n";
