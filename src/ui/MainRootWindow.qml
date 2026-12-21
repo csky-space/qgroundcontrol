@@ -966,41 +966,18 @@ ApplicationWindow {
         return Qt.formatTime(new Date(ts), "hh:mm:ss")
     }
 
-    Window {
+    Item {
         id: notificationButtonWindow
-        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
-        color:  "transparent"
+        parent: Overlay.overlay
+        z: 1001
         width:  _notificationButtonSize
         height: _notificationButtonSize
-        x: mainWindow.x + mainWindow.width  - width  - _notificationEdgeMargin
-        y: mainWindow.y + mainWindow.height - height - _notificationEdgeMargin
-
-        function _shouldBeVisible() {
-            return mainWindow.visibility !== Window.Minimized
-                && mainWindow.visibility !== Window.Hidden
-        }
-
-        function _remap() {
-            if (!_shouldBeVisible()) {
-                visible = false
-                return
-            }
-            visible = false
-            Qt.callLater(function() {
-                if (!_shouldBeVisible()) return
-                visible = true
-                raise()
-            })
-        }
-
-        Component.onCompleted: _remap()
-
-        Connections {
-            target: mainWindow
-            function onVisibilityChanged() { notificationButtonWindow._remap() }
-            function onXChanged()           { notificationButtonWindow._remap() }
-            function onYChanged()           { notificationButtonWindow._remap() }
-        }
+        anchors.right:  parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin:  _notificationEdgeMargin
+        anchors.bottomMargin: _notificationEdgeMargin
+        visible: mainWindow.visibility !== Window.Minimized
+                 && mainWindow.visibility !== Window.Hidden
 
         Rectangle {
             id: historyButton
@@ -1051,17 +1028,14 @@ ApplicationWindow {
         }
     }
 
-    Window {
+    Item {
         id: notificationHistoryOverlay
-        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-        color: "transparent"
+        parent: Overlay.overlay
+        z: 1000
+        anchors.fill: parent
         visible: _notificationHistoryOpen
                  && mainWindow.visibility !== Window.Minimized
                  && mainWindow.visibility !== Window.Hidden
-
-        x: mainWindow.x; y: mainWindow.y
-        width:  mainWindow.width
-        height: mainWindow.height
 
         MouseArea {
             anchors.fill: parent
@@ -1327,27 +1301,18 @@ ApplicationWindow {
         }
     }
 
-    Window {
+    Item {
         id: notificationWindow
-        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
-        color: "transparent"
-
-        Binding {
-            target: notificationWindow
-            property: "visible"
-            value: notificationModel.count > 0
-                   && !_notificationHistoryOpen
-                   && mainWindow.visibility !== Window.Minimized
-                   && mainWindow.visibility !== Window.Hidden
-        }
-
-        onVisibleChanged: {
-            if (visible)
-                raise()
-        }
-
-        x: mainWindow.x + mainWindow.width - width - _notificationEdgeMargin
-        y: mainWindow.y + mainWindow.height - _notificationButtonSize - _notificationEdgeMargin * 2 - height
+        parent: Overlay.overlay
+        z: 1002
+        visible: notificationModel.count > 0
+                 && !_notificationHistoryOpen
+                 && mainWindow.visibility !== Window.Minimized
+                 && mainWindow.visibility !== Window.Hidden
+        anchors.right:  parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin:  _notificationEdgeMargin
+        anchors.bottomMargin: _notificationButtonSize + _notificationEdgeMargin * 2
         width:  Math.min(ScreenTools.defaultFontPixelWidth * 60, mainWindow.width * 0.45)
         height: Math.max(ScreenTools.defaultFontPixelHeight * 2, Math.min(notificationList.contentHeight, mainWindow.height * 0.6))
 
