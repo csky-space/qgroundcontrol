@@ -19,9 +19,9 @@ QGC_LOGGING_CATEGORY(AntennaTelemetryLog, "AntennaTelemetryLog")
 AntennaTelemetry::AntennaTelemetry(QObject* parent) :
     QObject(parent)
 {
-    _createTelemetryEntry("SA", "dBm", 1);
+    _createTelemetryEntry("SA", "dB", 1);
     _createTelemetryEntry("GA", "", 1);
-    _createTelemetryEntry("SB", "dBm", 1);
+    _createTelemetryEntry("SB", "dB", 1);
     _createTelemetryEntry("GB", "", 1);
     _createTelemetryEntry("FQ", "%", 0);
     _createTelemetryEntry("RQ", "%", 0);
@@ -62,9 +62,9 @@ void AntennaTelemetry::_connectTelemetrySocket() {
 }
 
 void AntennaTelemetry::_handleTelemetryRx(const QJsonObject& data) {
-    _handleTelemetryField(data, "signal_a_dbm", "SA");
+    _handleTelemetryField(data, "snr_a_db", "SA");
     _handleTelemetryField(data, "gain_a", "GA");
-    _handleTelemetryField(data, "signal_b_dbm", "SB");
+    _handleTelemetryField(data, "snr_b_db", "SB");
     _handleTelemetryField(data, "gain_b", "GB");
     _handleTelemetryField(data, "forward_quality_percent", "FQ");
     _handleTelemetryField(data, "reverse_quality_percent", "RQ");
