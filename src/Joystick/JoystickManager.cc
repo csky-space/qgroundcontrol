@@ -15,6 +15,7 @@
 
 #ifndef __mobile__
     #include "JoystickSDL.h"
+    #include "JoystickHIDRaw.h"
     #define __sdljoystick__
 #endif
 
@@ -74,7 +75,17 @@ void JoystickManager::_setActiveJoystickFromSettings(void)
 {
     QMap<QString,Joystick*> newMap;
 
-#ifdef __sdljoystick__
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    newMap = JoystickHIDRaw::discover(_multiVehicleManager);
+
+    QMap<QString, Joystick*> sdlMap;
+    sdlMap = JoystickSDL::discover(_multiVehicleManager);
+    for (auto it = sdlMap.cbegin(); it != sdlMap.cend(); ++it) {
+        if (!newMap.contains(it.key())) {
+            newMap.insert(it.key(), it.value());
+        }
+    }
+#elif __sdljoystick__
     // Get the latest joystick mapping
     newMap = JoystickSDL::discover(_multiVehicleManager);
 #elif defined(__android__)

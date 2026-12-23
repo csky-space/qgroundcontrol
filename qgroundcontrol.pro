@@ -613,6 +613,8 @@ HEADERS += \
     src/FirmwarePlugin/PX4/px4_custom_mode.h \
     src/FollowMe/FollowMe.h \
     src/Joystick/Joystick.h \
+    src/Joystick/HIDDescriptor.h \
+    src/Joystick/JoystickHIDRaw.h \
     src/Joystick/JoystickManager.h \
     src/Joystick/JoystickMavCommand.h \
     src/JsonHelper.h \
@@ -895,6 +897,8 @@ SOURCES += \
     src/Compression/QGCZlib.cc \
     src/FollowMe/FollowMe.cc \
     src/Joystick/Joystick.cc \
+    src/Joystick/HIDDescriptor.cc \
+    src/Joystick/JoystickHIDRaw.cc \
     src/Joystick/JoystickManager.cc \
     src/Joystick/JoystickMavCommand.cc \
     src/JsonHelper.cc \

@@ -667,7 +667,7 @@ void Joystick::_handleAxis()
         }
         emit axisValuesPolled(axisValues);
 
-        if (_activeVehicle->joystickEnabled() && !_calibrationMode && _calibrated) {
+        if (_activeVehicle && _activeVehicle->joystickEnabled() && !_calibrationMode && _calibrated) {
             qCDebug(JoystickLog) << "joystick calibrated!";
             int     axis = _rgFunctionAxis[rollFunction];
             float   roll = _adjustRange(_rgAxisValues[axis],    _rgCalibration[axis], _deadband);
@@ -796,6 +796,10 @@ void Joystick::_handleAxis()
 }
 
 void Joystick::_remapAndSendRC() {
+    if (!_activeVehicle) {
+        return;
+    }
+
     std::array<int16_t, cMaxRcChannels> mappedChannels;
 
     for (int i = 0; i < cMaxRcChannels; i++) {
