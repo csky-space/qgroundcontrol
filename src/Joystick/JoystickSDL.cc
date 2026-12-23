@@ -15,7 +15,7 @@ JoystickSDL::JoystickSDL(const QString& name, int axisCount, int buttonCount, in
 
 bool JoystickSDL::init(void) {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-    qputenv("SDL_JOYSTICK_HIDAPI", "1");
+    qputenv("SDL_JOYSTICK_HIDAPI", "0");
 #endif
 
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK) < 0) {
