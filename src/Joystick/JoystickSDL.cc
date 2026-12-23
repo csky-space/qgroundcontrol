@@ -14,6 +14,10 @@ JoystickSDL::JoystickSDL(const QString& name, int axisCount, int buttonCount, in
 }
 
 bool JoystickSDL::init(void) {
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    qputenv("SDL_JOYSTICK_HIDAPI", "1");
+#endif
+
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK) < 0) {
         SDL_JoystickEventState(SDL_ENABLE);
         qWarning() << "Couldn't initialize SimpleDirectMediaLayer:" << SDL_GetError();
@@ -33,7 +37,7 @@ QMap<QString, Joystick*> JoystickSDL::discover(MultiVehicleManager* _multiVehicl
     qCDebug(JoystickLog) << "Available joysticks";
 
     for (int i=0; i<SDL_NumJoysticks(); i++) {
-        QString name = SDL_JoystickNameForIndex(i);
+        QString name = SDL_JoystickNameForIndex(i) + QStringLiteral(" (sdl2)");
 
         if (!ret.contains(name)) {
             int axisCount, buttonCount, hatCount;

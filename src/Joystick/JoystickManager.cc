@@ -78,8 +78,7 @@ void JoystickManager::_setActiveJoystickFromSettings(void)
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     newMap = JoystickHIDRaw::discover(_multiVehicleManager);
 
-    QMap<QString, Joystick*> sdlMap;
-    sdlMap = JoystickSDL::discover(_multiVehicleManager);
+    QMap<QString, Joystick*> sdlMap = JoystickSDL::discover(_multiVehicleManager);
     for (auto it = sdlMap.cbegin(); it != sdlMap.cend(); ++it) {
         if (!newMap.contains(it.key())) {
             newMap.insert(it.key(), it.value());

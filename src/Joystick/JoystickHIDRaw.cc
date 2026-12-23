@@ -81,7 +81,7 @@ QMap<QString, Joystick*> JoystickHIDRaw::discover(MultiVehicleManager* multiVehi
         const QString name = readHIDName(entry);
         const QString devicePath = QStringLiteral("/dev/%1").arg(entry);
 
-        QString uniqueName = name;
+        QString uniqueName = name + QStringLiteral(" (hidraw)");
         int suffix = 1;
         while (newRet.contains(uniqueName)) {
             uniqueName = QString("%1 %2").arg(name).arg(suffix++);
