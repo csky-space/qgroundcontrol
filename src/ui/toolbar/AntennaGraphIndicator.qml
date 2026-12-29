@@ -8,7 +8,7 @@ import QGroundControl.Palette               1.0
 
 // AntennaGraphIndicator
 Item {
-    id: root
+    id:             root
     anchors.top:    parent.top
     anchors.bottom: parent.bottom
     width:          graph.width
@@ -85,7 +85,7 @@ Item {
     }
 
     Timer {
-        interval: 100
+        interval: 50
         running: true
         repeat: true
         onTriggered: canvas.requestPaint()
@@ -194,6 +194,80 @@ Item {
                     ctx.beginPath()
                     ctx.arc(dotX, dotY, 1.8, 0, Math.PI * 2)
                     ctx.fill()
+                }
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: mainWindow.showIndicatorPopup(root, indicatorPopup)
+    }
+
+    Component {
+        id: indicatorPopup
+
+        Rectangle {
+            width:        mainLayout.width  + mainLayout.anchors.margins * 2
+            height:       mainLayout.height + mainLayout.anchors.margins * 2
+            radius:       ScreenTools.defaultFontPixelHeight / 2
+            color:        qgcPal.window
+            border.color: qgcPal.text
+
+            ColumnLayout {
+                id:              mainLayout
+                anchors.margins: ScreenTools.defaultFontPixelWidth * 1.5
+                anchors.top:     parent.top
+                anchors.left:    parent.left
+                spacing:         ScreenTools.defaultFontPixelHeight * 0.5
+
+                QGCLabel {
+                    Layout.alignment: Qt.AlignHCenter
+                    text:             qsTr("Legend")
+                    font.family:      ScreenTools.demiboldFontFamily
+                }
+
+                ColumnLayout {
+                    spacing: ScreenTools.defaultFontPixelHeight * 0.35
+
+                    Repeater {
+                        model: root.channelNames
+
+                        RowLayout {
+                            spacing: ScreenTools.defaultFontPixelWidth * 0.75
+
+                            property var  telemetryFact: root._findTelemetryValue(modelData)
+                            property bool isValid:       telemetryFact !== null &&
+                                                         telemetryFact.hasValue &&
+                                                         !telemetryFact.isStale &&
+                                                         !telemetryFact.isErroneous
+
+                            Rectangle {
+                                width:            ScreenTools.defaultFontPixelHeight * 0.5
+                                height:           ScreenTools.defaultFontPixelHeight * 0.5
+                                radius:           width / 2
+                                color:            root.channelColors[index % root.channelColors.length]
+                                opacity:          isValid ? 1.0 : 0.4
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+
+                            QGCLabel {
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 16
+                                Layout.alignment:      Qt.AlignVCenter
+                                text:                  modelData
+                            }
+
+                            QGCLabel {
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 12
+                                Layout.alignment:      Qt.AlignVCenter
+                                horizontalAlignment:   Text.AlignRight
+                                font.family:           ScreenTools.fixedFontFamily
+                                text:                  isValid
+                                                       ? telemetryFact.value.toFixed(1) + " kbps"
+                                                       : "--.- kbps"
+                            }
+                        }
+                    }
                 }
             }
         }
