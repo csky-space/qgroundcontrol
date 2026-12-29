@@ -218,6 +218,8 @@
         <file alias="crosshairIconActive.svg">resources/crosshair/crosshairIconActive.svg</file>
         <file alias="return.svg">resources/return/return.svg</file>
         <file alias="icon-antenna.svg">resources/antenna/icon-antenna.svg</file>
+        <file alias="icon-antenna-ok.svg">resources/antenna/icon-antenna-ok.svg</file>
+        <file alias="icon-antenna-error.svg">resources/antenna/icon-antenna-error.svg</file>
         <file alias="antennapod.svg">resources/antenna/antennapod.svg</file>
         <file alias="close.svg">resources/drop/close.svg</file>
         <file alias="wifi.svg">src/AutoPilotPlugins/Common/Images/wifi.svg</file>

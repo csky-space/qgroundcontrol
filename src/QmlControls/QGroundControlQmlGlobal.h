@@ -68,6 +68,7 @@ public:
     Q_PROPERTY(QGCPositionManager*      qgcPositionManger       READ    qgcPositionManger       CONSTANT)
     Q_PROPERTY(VideoManager*            videoManager            READ    videoManager            CONSTANT)
     Q_PROPERTY(AntennaController*       antennaController       READ    antennaController       CONSTANT)
+    Q_PROPERTY(ShortcutManager*         shortcutManager         READ    shortcutManager         CONSTANT)
     Q_PROPERTY(CameraTester*            cameraTester            READ    cameraTester            CONSTANT)
     Q_PROPERTY(DataLossTester*          dataLossTester          READ    dataLossTester          CONSTANT)
     Q_PROPERTY(MAVLinkLogManager*       mavlinkLogManager       READ    mavlinkLogManager       CONSTANT)
@@ -173,6 +174,7 @@ public:
     MissionCommandTree*     missionCommandTree  ()  { return _missionCommandTree; }
     VideoManager*           videoManager        ()  { return _videoManager; }
     AntennaController*      antennaController   ()  { return _antennaController; }
+    ShortcutManager*        shortcutManager     ()  { return _shortcutManager; }
     CameraTester*           cameraTester        ()  { return _cameraTester; }
     DataLossTester*         dataLossTester      ()  { return _dataLossTester; }
     MAVLinkLogManager*      mavlinkLogManager   ()  { return _mavlinkLogManager; }
@@ -274,6 +276,7 @@ private:
     MissionCommandTree*     _missionCommandTree     = nullptr;
     VideoManager*           _videoManager           = nullptr;
     AntennaController*      _antennaController      = nullptr;
+    ShortcutManager*        _shortcutManager        = nullptr;
     CameraTester*           _cameraTester           = nullptr;
     DataLossTester*         _dataLossTester         = nullptr;
     MAVLinkLogManager*      _mavlinkLogManager      = nullptr;

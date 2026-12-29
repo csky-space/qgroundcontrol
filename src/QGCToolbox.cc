@@ -26,6 +26,7 @@
 #include "PositionManager.h"
 #include "VideoManager.h"
 #include "AntennaController/AntennaController.h"
+#include "ShortcutManager/ShortcutManager.h"
 #include "QmlControls/DialogController.h"
 #include "CameraTester/CameraTester.h"
 #include "DataLossTester/DataLossTester.h"
@@ -76,6 +77,7 @@ QGCToolbox::QGCToolbox(QGCApplication* app)
     _followMe               = new FollowMe                  (app, this);
     _videoManager           = new VideoManager              (app, this);
     _antennaController      = new AntennaController         (app, this);
+    _shortcutManager        = new ShortcutManager           (app, this);
     _cameraTester           = new CameraTester              (app, this);
     _dataLossTester         = new DataLossTester            (app, this);
     _mavlinkLogManager      = new MAVLinkLogManager         (app, this);
@@ -119,6 +121,7 @@ void QGCToolbox::setChildToolboxes(void)
     _qgcPositionManager->setToolbox(this);
     _videoManager->setToolbox(this);
     _antennaController->setToolbox(this);
+    _shortcutManager->setToolbox(this);
     _cameraTester->setToolbox(this);
     _dataLossTester->setToolbox(this);
     _mavlinkLogManager->setToolbox(this);

@@ -689,6 +689,7 @@ HEADERS += \
     src/AntennaController/AntennaTelemetry.h \
     src/AntennaController/PersistentSocket.h \
     src/AntennaController/TelemetryValue.h \
+    src/ShortcutManager/ShortcutManager.h \
     src/comm/TCPServerLink.h \
     src/EKF/EKFController.h \
     src/QGC.h \
@@ -972,6 +973,7 @@ SOURCES += \
     src/AntennaController/AntennaTelemetry.cc \
     src/AntennaController/PersistentSocket.cc \
     src/AntennaController/TelemetryValue.cc \
+    src/ShortcutManager/ShortcutManager.cc \
     src/EKF/EKFController.cc \
     src/QGC.cc \
     src/QGCApplication.cc \

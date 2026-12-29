@@ -69,13 +69,13 @@ Item {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  "SA:"
                     color:                 _root._colorForValue(_root.saValue)
-                    Layout.preferredWidth: 18
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
                 }
                 QGCLabel {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  _root.saValue && _root.saValue.hasValue ? _root.saValue.value.toFixed(1) : "-"
                     color:                 _root._colorForValue(_root.saValue)
-                    Layout.preferredWidth: 32
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 5
                 }
             }
             RowLayout {
@@ -83,13 +83,13 @@ Item {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  "GA:"
                     color:                 _root._colorForValue(_root.gaValue)
-                    Layout.preferredWidth: 18
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
                 }
                 QGCLabel {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  _root.gaValue && _root.gaValue.hasValue ? _root.gaValue.value.toFixed(1) : "-"
                     color:                 _root._colorForValue(_root.gaValue)
-                    Layout.preferredWidth: 32
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 5
                 }
             }
         }
@@ -101,13 +101,13 @@ Item {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  "SB:"
                     color:                 _root._colorForValue(_root.sbValue)
-                    Layout.preferredWidth: 18
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
                 }
                 QGCLabel {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  _root.sbValue && _root.sbValue.hasValue ? _root.sbValue.value.toFixed(1) : "-"
                     color:                 _root._colorForValue(_root.sbValue)
-                    Layout.preferredWidth: 32
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 5
                 }
             }
             RowLayout {
@@ -115,13 +115,13 @@ Item {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  "GB:"
                     color:                 _root._colorForValue(_root.gbValue)
-                    Layout.preferredWidth: 18
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
                 }
                 QGCLabel {
                     font.pointSize:        ScreenTools.mediumFontPointSize * 0.8
                     text:                  _root.gbValue && _root.gbValue.hasValue ? _root.gbValue.value.toFixed(1) : "-"
                     color:                 _root._colorForValue(_root.gbValue)
-                    Layout.preferredWidth: 32
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 5
                 }
             }
         }
@@ -205,11 +205,11 @@ Item {
 
                         RowLayout {
                             QGCLabel {
-                                Layout.preferredWidth: 60
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 20
                                 text:                  modelData.name
                             }
                             QGCLabel {
-                                Layout.preferredWidth: 110
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 20
                                 color:                 _root._colorForValue(modelData)
                                 text:                  modelData.hasValue
                                                            ? modelData.value.toFixed(2) +
@@ -217,7 +217,7 @@ Item {
                                                            : "-"
                             }
                             QGCLabel {
-                                Layout.preferredWidth: 80
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
                                 text:                  modelData.isStale ? qsTr("stale") : ""
                                 color:                 qgcPal.colorOrange
                                 font.pointSize:        ScreenTools.smallFontPointSize

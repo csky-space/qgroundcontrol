@@ -30,6 +30,7 @@ class UASMessageHandler;
 class QGCPositionManager;
 class VideoManager;
 class AntennaController;
+class ShortcutManager;
 class CameraTester;
 class DataLossTester;
 class MAVLinkLogManager;
@@ -74,6 +75,7 @@ public:
     QGCPositionManager*         qgcPositionManager      () { return _qgcPositionManager; }
     VideoManager*               videoManager            () { return _videoManager; }
     AntennaController*          antennaController       () { return _antennaController; }
+    ShortcutManager*            shortcutManager         () { return _shortcutManager; }
     CameraTester*               cameraTester            () { return _cameraTester; }
     DataLossTester*             dataLossTester          () { return _dataLossTester; }
     MAVLinkLogManager*          mavlinkLogManager       () { return _mavlinkLogManager; }
@@ -120,6 +122,7 @@ private:
     QGCPositionManager*         _qgcPositionManager     = nullptr;
     VideoManager*               _videoManager           = nullptr;
     AntennaController*          _antennaController      = nullptr;
+    ShortcutManager*            _shortcutManager        = nullptr;
     CameraTester*               _cameraTester           = nullptr;
     DataLossTester*             _dataLossTester         = nullptr;
     MAVLinkLogManager*          _mavlinkLogManager      = nullptr;

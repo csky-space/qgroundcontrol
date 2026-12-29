@@ -29,15 +29,19 @@ import QGroundControl.ScreenTools   1.0
 import QGroundControl.Vehicle       1.0
 
 ToolStripAction {
-    id:         antennaConfigurationIcon
-    text:       "Antenna" + getAntennaSuffix();
-    iconSource: "qrc:/qmlimages/icon-antenna.svg"
-    enabled:    true
+    id:            antennaConfigurationIcon
+    text:          "Antenna" + getAntennaSuffix();
+    iconSource:    _telemetryAlive ? "qrc:/qmlimages/icon-antenna-ok.svg" : "qrc:/qmlimages/icon-antenna.svg"
+    fullColorIcon: true
+    enabled:       true
 
     readonly property var  _antennaController: QGroundControl.antennaController ? QGroundControl.antennaController : null
     readonly property var  _antennaSettings:   _antennaController ? _antennaController.settings : null
+    readonly property var  _antennaTelemetry:  _antennaController ? _antennaController.telemetry : null
     readonly property var  _antennaApi:        _antennaController ? _antennaController.api      : null
     readonly property bool _apiBusy:           _antennaApi ? _antennaApi.isBusy : false
+
+    property bool _telemetryAlive: _antennaTelemetry ? _antennaTelemetry.isAlive : false
 
     function getAntennaSuffix() {
         if (!_antennaController) {
@@ -72,6 +76,19 @@ ToolStripAction {
 
         function normalizeTo180(angle) {
             return (((angle + 180) % 360 + 360) % 360) - 180;
+        }
+
+        Component.onCompleted: {
+            if (_antennaController) {
+                targetAngle = currentAngle;
+            }
+        }
+
+        Connections {
+            target: _antennaController
+            function onCurrentAngleChanged() {
+                antennaDropPanel.targetAngle = antennaDropPanel.currentAngle;
+            }
         }
 
         ColumnLayout {
@@ -326,8 +343,8 @@ ToolStripAction {
                             let value = parseFloat(text) ?? 0.0;
                             if (isNaN(value)) value = 0.0;
                             value = Math.min(Math.max(Math.round(value), antennaDropPanel.minAngle), antennaDropPanel.maxAngle);
-                            text = value
                             antennaDropPanel.targetAngle = value;
+                            text = Qt.binding(function() { return antennaDropPanel.targetAngle.toFixed(0); });
                         }
                     }
 

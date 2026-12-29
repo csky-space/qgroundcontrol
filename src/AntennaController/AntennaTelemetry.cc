@@ -26,6 +26,9 @@ AntennaTelemetry::AntennaTelemetry(QObject* parent) :
     _createTelemetryEntry("FQ", "%", 0);
     _createTelemetryEntry("RQ", "%", 0);
     _createTelemetryEntry("distance", "m", 0);
+    _createTelemetryEntry("forward_bitrate", "kbps", 0);
+    _createTelemetryEntry("actual_bitrate", "kbps", 0);
+    _createTelemetryEntry("reverse_bitrate", "kbps", 0);
     emit telemetryValuesChanged();
 
     connect(&_telemetrySocket, &PersistentSocket::connected, this, &AntennaTelemetry::_onTelemetrySocketConnected);
@@ -37,6 +40,10 @@ AntennaTelemetry::AntennaTelemetry(QObject* parent) :
     connect(&_telemetrySocketWatchdog, &QTimer::timeout, this, &AntennaTelemetry::_onTelemetrySocketWatchdogTimeout);
     _telemetrySocketWatchdog.setInterval(_telemetrySocketWatchdogTimeout);
     _telemetrySocketWatchdog.start();
+
+    connect(&_telemetryActivityWatchdog, &QTimer::timeout, this, &AntennaTelemetry::_onTelemetryActivityWatchdogTimeout);
+    _telemetryActivityWatchdog.setInterval(_telemetryActivityWatchdogTimeout);
+    _telemetryActivityWatchdog.setSingleShot(true);
 
     AntennaSettings* settings = qgcApp()->toolbox()->antennaController()->settings();
     connect(settings, &AntennaSettings::connectionSettingsChanged, this, &AntennaTelemetry::_connectTelemetrySocket);
@@ -55,13 +62,20 @@ void AntennaTelemetry::_createTelemetryEntry(const QString& name, const QString&
 
 void AntennaTelemetry::_connectTelemetrySocket() {
     _markTelemetryStale();
+    _restartTelemetryActivityWatchdog();
 
     AntennaSettings* settings = qgcApp()->toolbox()->antennaController()->settings();
     _telemetrySocket.setAuthHeader(settings->getAuthHeader());
     _telemetrySocket.connect(QUrl(QString("ws://%1:%2/api/v1/ws/telemetry").arg(settings->address()).arg(settings->port())));
 }
 
+void AntennaTelemetry::_restartTelemetryActivityWatchdog() {
+    _telemetryActivityWatchdog.start();
+}
+
 void AntennaTelemetry::_handleTelemetryRx(const QJsonObject& data) {
+    _restartTelemetryActivityWatchdog();
+
     _handleTelemetryField(data, "snr_a_db", "SA");
     _handleTelemetryField(data, "gain_a", "GA");
     _handleTelemetryField(data, "snr_b_db", "SB");
@@ -69,6 +83,9 @@ void AntennaTelemetry::_handleTelemetryRx(const QJsonObject& data) {
     _handleTelemetryField(data, "forward_quality_percent", "FQ");
     _handleTelemetryField(data, "reverse_quality_percent", "RQ");
     _handleTelemetryField(data, "distance_m", "distance");
+    _handleTelemetryField(data, "forward_bitrate_kbps", "forward_bitrate");
+    _handleTelemetryField(data, "actual_bitrate_kbps", "actual_bitrate");
+    _handleTelemetryField(data, "reverse_bitrate_kbps", "reverse_bitrate");
 }
 
 void AntennaTelemetry::_handleTelemetryField(const QJsonObject& data, const QString& fieldName, const QString& telemName) {
@@ -114,16 +131,23 @@ void AntennaTelemetry::_markTelemetryStale() {
     for (auto& value : _telemetryValuesMap) {
         value->setStale(true);
     }
-    qCWarning(AntennaTelemetryLog) << "Force marked all telemetry as stale.";
+    qCDebug(AntennaTelemetryLog) << "Force marked all telemetry as stale.";
 }
 
 void AntennaTelemetry::_onTelemetrySocketConnected() {
     qCDebug(AntennaTelemetryLog) << "TelemetrySocket connected";
+    _restartTelemetryActivityWatchdog();
+
+    _isAlive = true;
+    emit isAliveChanged();
 }
 
 void AntennaTelemetry::_onTelemetrySocketDisconnected() {
     qCDebug(AntennaTelemetryLog) << "TelemetrySocket disconnected";
     _markTelemetryStale();
+
+    _isAlive = false;
+    emit isAliveChanged();
 }
 
 void AntennaTelemetry::_onTelemetrySocketError(QAbstractSocket::SocketError error) {
@@ -134,7 +158,7 @@ void AntennaTelemetry::_onTelemetrySocketMessage(const QString &message) {
     QJsonParseError err{};
     const QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8(), &err);
     if (err.error != QJsonParseError::NoError || !doc.isObject()) {
-        qCWarning(AntennaTelemetryLog) << "WS: failed to parse:" << err.errorString() << "raw:" << message;
+        qCDebug(AntennaTelemetryLog) << "WS: failed to parse:" << err.errorString() << "raw:" << message;
         return;
     }
 
@@ -165,5 +189,13 @@ void AntennaTelemetry::_onTelemetrySocketWatchdogTimeout() {
         return;
     }
     qCDebug(AntennaTelemetryLog) << "TelemetrySocket watchdog: forcing reconnect." << "connected:" << _telemetrySocket.isConnected();
+    _connectTelemetrySocket();
+}
+
+void AntennaTelemetry::_onTelemetryActivityWatchdogTimeout() {
+    qCDebug(AntennaTelemetryLog) << "No telemetry values received for" << _telemetryActivityWatchdogTimeout << "ms; forcing disconnect and reconnect.";
+
+    _markTelemetryStale();
+
     _connectTelemetrySocket();
 }

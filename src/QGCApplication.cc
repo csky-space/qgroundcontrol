@@ -113,6 +113,7 @@
 #include "CameraTester/CameraTester.h"
 #include "DataLossTester/DataLossTester.h"
 #include "DropController/DropController.h"
+#include "ShortcutManager/ShortcutManager.h"
 
 #if defined(QGC_ENABLE_PAIRING)
 #include "PairingManager.h"
@@ -486,6 +487,7 @@ void QGCApplication::_initCommon()
     qmlRegisterUncreatableType<VibrationController> (kQGroundControl,                       1, 0, "VibrationController",        kRefOnly);
     qmlRegisterUncreatableType<ServoController>     (kQGroundControl,                       1, 0, "ServoController",            kRefOnly);
     qmlRegisterUncreatableType<AntennaController>   (kQGroundControl,                       1, 0, "AntennaController",          kRefOnly);
+    qmlRegisterUncreatableType<ShortcutManager>     (kQGroundControl,                       1, 0, "ShortcutManager",          kRefOnly);
     qmlRegisterUncreatableType<CameraTester>        (kQGroundControl,                       1, 0, "CameraTester",             kRefOnly);
     qmlRegisterUncreatableType<DataLossTester>      (kQGroundControl,                       1, 0, "DataLossTester",             kRefOnly);
     qmlRegisterUncreatableType<DropController>      (kQGroundControl,                       1, 0, "DropController",             kRefOnly);
