@@ -21,15 +21,13 @@ Item {
 
     property var channelNames:  ["forward_bitrate", "actual_bitrate", "reverse_bitrate"]
     property var channelColors: ["red", "yellow", "blue"]
-    property var history:       [[], [], []]
     property var valueScales:   [1, 1, 1000]
-    property int historyLength: 60
+
     property real defaultMin:   0.0
     property real defaultMax:   10000.0
-
-    property var fbValue: _findTelemetryValue("forward_bitrate")
-    property var abValue: _findTelemetryValue("actual_bitrate")
-    property var rbValue: _findTelemetryValue("reverse_bitrate")
+    property real windowDurationMs: 5000
+    property int  maxSamplesPerChannel: 100
+    property var  history: [[], [], []]
 
     QGCPalette { id: qgcPal }
 
@@ -41,27 +39,56 @@ Item {
         return null
     }
 
-    function _appendHistory(channelIndex, val) {
-        history[channelIndex].push(val)
-        if (history[channelIndex].length > historyLength) {
-            history[channelIndex].shift()
+    function _channelIndexForName(name) {
+        for (var i = 0; i < channelNames.length; i++) {
+            if (channelNames[i] === name) return i
         }
+        return -1
+    }
+
+    function _onChannelValue(name, value) {
+        var idx = _channelIndexForName(name)
+        if (idx < 0) return
+
+        var now = Date.now()
+        var arr = history[idx]
+        arr.push({ t: now, v: value })
+
+        var cutoff = now - windowDurationMs - 500
+        while (arr.length > 0 && arr[0].t < cutoff) {
+            arr.shift()
+        }
+        while (arr.length > maxSamplesPerChannel) {
+            arr.shift()
+        }
+
+        history[idx] = arr
         canvas.requestPaint()
     }
 
-    Connections {
-        target: fbValue
-        onValueChanged: _appendHistory(0, fbValue.value)
+    Repeater {
+        model: channelNames
+        Item {
+            id: _repeaterItem
+            visible: false
+
+            property var _target: root._findTelemetryValue(modelData)
+
+            Connections {
+                target: _repeaterItem._target
+                ignoreUnknownSignals: true
+                function onValueChanged() {
+                    root._onChannelValue(modelData, _repeaterItem._target.value)
+                }
+            }
+        }
     }
 
-    Connections {
-        target: abValue
-        onValueChanged: _appendHistory(1, abValue.value)
-    }
-
-    Connections {
-        target: rbValue
-        onValueChanged: _appendHistory(2, rbValue.value)
+    Timer {
+        interval: 100
+        running: true
+        repeat: true
+        onTriggered: canvas.requestPaint()
     }
 
     Item {
@@ -85,6 +112,9 @@ Item {
 
                 var w = width, h = height, pad = 1.5
 
+                var now = Date.now()
+                var tStart = now - windowDurationMs
+
                 var mn = root.defaultMin
                 var mx = root.defaultMax
                 var hasAnyData = false
@@ -92,13 +122,15 @@ Item {
                 for (var c = 0; c < channelNames.length; c++) {
                     var chHist = history[c]
                     if (!chHist || chHist.length === 0) continue
-                    hasAnyData = true
 
                     var scale = (valueScales && c < valueScales.length) ? valueScales[c] : 1
                     for (var i = 0; i < chHist.length; ++i) {
-                        var scaledVal = chHist[i] * scale
-                        if (scaledVal < mn) mn = scaledVal
-                        if (scaledVal > mx) mx = scaledVal
+                        if (chHist[i].t < tStart) continue
+                        hasAnyData = true
+
+                        var sv = chHist[i].v * scale
+                        if (sv < mn) mn = sv
+                        if (sv > mx) mx = sv
                     }
                 }
 
@@ -124,9 +156,7 @@ Item {
                 ctx.lineTo(w - pad, h - pad)
                 ctx.stroke()
 
-                var N = Math.max(2, historyLength)
                 var totalW = w - 2 * pad
-                var slotW  = totalW / (N - 1)
 
                 for (var channelIndex = 0; channelIndex < channelNames.length; channelIndex++) {
                     var hist = history[channelIndex]
@@ -134,25 +164,32 @@ Item {
 
                     var chScale = (valueScales && channelIndex < valueScales.length) ? valueScales[channelIndex] : 1
                     var color   = channelColors[channelIndex % channelColors.length]
-                    var len     = hist.length
-                    var leftPad = totalW - slotW * (len - 1)
 
-                    if (len >= 2) {
+                    var pts = []
+                    for (var k = 0; k < hist.length; k++) {
+                        if (hist[k].t >= tStart) pts.push(hist[k])
+                    }
+                    if (pts.length === 0) continue
+
+                    if (pts.length >= 2) {
                         ctx.strokeStyle = color
                         ctx.lineWidth   = 1.5
                         ctx.lineJoin    = "round"
                         ctx.beginPath()
-                        for (var j = 0; j < len; ++j) {
-                            var x = pad + leftPad + j * slotW
-                            var y = h - pad - (h - 2 * pad) * (hist[j] * chScale - mn) / range
+                        for (var j = 0; j < pts.length; ++j) {
+                            var xFrac = (pts[j].t - tStart) / windowDurationMs
+                            var x = pad + xFrac * totalW
+                            var y = h - pad - (h - 2 * pad) * (pts[j].v * chScale - mn) / range
                             if (j === 0) ctx.moveTo(x, y)
                             else         ctx.lineTo(x, y)
                         }
                         ctx.stroke()
                     }
 
-                    var dotX = pad + leftPad + (len - 1) * slotW
-                    var dotY = h - pad - (h - 2 * pad) * (hist[len - 1] * chScale - mn) / range
+                    var lastPt = pts[pts.length - 1]
+                    var lastXFrac = (lastPt.t - tStart) / windowDurationMs
+                    var dotX = pad + lastXFrac * totalW
+                    var dotY = h - pad - (h - 2 * pad) * (lastPt.v * chScale - mn) / range
                     ctx.fillStyle = color
                     ctx.beginPath()
                     ctx.arc(dotX, dotY, 1.8, 0, Math.PI * 2)
