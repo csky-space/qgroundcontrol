@@ -12,6 +12,8 @@ add_library(Joystick
 	JoystickManager.cc
 	JoystickSDL.cc
 	JoystickMavCommand.cc
+	HIDDescriptor.cc
+	JoystickHIDRaw.cc
 	${EXTRA_SRC}
 )
 

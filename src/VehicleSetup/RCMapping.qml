@@ -1,6 +1,5 @@
 import QtQuick                      2.11
 import QtQuick.Controls             2.4
-import QtQuick.Dialogs              1.3
 import QtQuick.Layouts              1.11
 
 import QGroundControl               1.0
@@ -15,8 +14,68 @@ ColumnLayout {
     visible: rcMappingManager ? true : false
     spacing: ScreenTools.defaultFontPixelHeight * 0.5
 
-    property var activeJoystick:   QGroundControl.joystickManager.activeJoystick
-    property var rcMappingManager: activeJoystick ? activeJoystick.rcMappingManager : null
+    property var  activeJoystick: QGroundControl.joystickManager.activeJoystick
+    property var  rcMappingManager: activeJoystick ? activeJoystick.rcMappingManager : null
+    property var  activeProfile: rcMappingManager ? rcMappingManager.activeProfile : null
+    property bool readOnly: !activeProfile || activeProfile.builtIn
+
+    // =========================================================================
+    // Profile management bar
+    // =========================================================================
+
+    RowLayout {
+        spacing: ScreenTools.defaultFontPixelWidth
+
+        QGCLabel {
+            text: qsTr("Profile:")
+        }
+
+        QGCComboBox {
+            id:                    profileSelector
+            Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 50
+            model:                 rcMappingManager ? rcMappingManager.profiles : []
+            textRole:              "name"
+            currentIndex: {
+                if (!rcMappingManager || !rcMappingManager.activeProfile) return -1;
+                var activeName = rcMappingManager.activeProfile.name;
+                var profiles   = rcMappingManager.profiles;
+                for (var i = 0; i < profiles.length; i++) {
+                    if (profiles[i].name === activeName) return i;
+                }
+                return -1;
+            }
+            onActivated: {
+                if (rcMappingManager) {
+                    var profiles = rcMappingManager.profiles;
+                    if (index >= 0 && index < profiles.length) {
+                        rcMappingManager.setActiveProfile(profiles[index].name);
+                    }
+                }
+            }
+        }
+
+        QGCButton {
+            text:    qsTr("Copy")
+            enabled: activeProfile !== null
+            onClicked: copyProfileDialog.open()
+        }
+
+        QGCButton {
+            text:    qsTr("Delete")
+            enabled: activeProfile !== null && !activeProfile.builtIn
+            onClicked: deleteProfileDialog.open()
+        }
+
+        QGCLabel {
+            text:   qsTr("(read-only)")
+            visible: readOnly
+            opacity: 0.7
+        }
+    }
+
+    // =========================================================================
+    // Advanced mode toggle
+    // =========================================================================
 
     QGCCheckBox {
         id:      advancedModeCheck
@@ -39,12 +98,16 @@ ColumnLayout {
         sourceComponent: rcMappingManager.isAdvancedMode ? advancedSettings : baseSettings
     }
 
+    // =========================================================================
+    // Base settings
+    // =========================================================================
+
     Component {
         id: baseSettings
 
         ColumnLayout {
             Repeater {
-                model: rcMappingManager ? rcMappingManager.mappersModel : 0
+                model: activeProfile ? activeProfile.mappersModel : 0
                 width: parent.width
 
                 Rectangle {
@@ -57,7 +120,7 @@ ColumnLayout {
                     implicitHeight: baseMappingRow.implicitHeight + 12
                     implicitWidth:  baseMappingRow.implicitWidth + 12
 
-                    property var modelData: rcMappingManager.mappersModel[index]
+                    property var modelData: activeProfile ? activeProfile.mappersModel[index] : null
 
                     RowLayout {
                         id:           baseMappingRow
@@ -65,15 +128,16 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 6
 
-                        property int sourceIndex:    rcMappingManager.sourceIndexes[index];
-                        property int optionIndex:    rcMappingManager.optionIndexes[index];
-                        property bool isUnset:       sourceIndex < 0 || sourceIndex >= 2
-                        property bool isValidSource: rcMappingManager.sourcesList[sourceIndex] != undefined
-                        property bool isValidOption: isValidSource && rcMappingManager.optionsList[sourceIndex][optionIndex] != undefined
-                        property bool isValid:       !isUnset && isValidSource && isValidOption
+                        property int  sourceIndex:    activeProfile ? activeProfile.sourceIndexes[index] : 0
+                        property int  optionIndex:    activeProfile ? activeProfile.optionIndexes[index] : -1
+                        property bool calibrating:    activeProfile ? activeProfile.calibrationSeconds[index] > 0 : false
+                        property bool isUnset:        sourceIndex <= 0
+                        property bool isValidSource:  rcMappingManager && rcMappingManager.sourcesList[sourceIndex] !== undefined
+                        property bool isValidOption:  isValidSource && rcMappingManager.optionsList[sourceIndex][optionIndex] !== undefined
+                        property bool isValid:        !isUnset && isValidSource && isValidOption
+                        property bool editable:       !readOnly && !calibrating
 
                         QGCLabel {
-                            id:                    mappingLabel
                             text:                  (index + 1).toString()
                             Layout.preferredWidth: 16
                             Layout.alignment:      Qt.AlignVCenter
@@ -81,34 +145,28 @@ ColumnLayout {
 
                         QGCComboBox {
                             width:                 ScreenTools.defaultFontPixelWidth * 26
-                            model:                 sourcesModel ? sourcesModel : []
-                            currentIndex:          sourceIndex !== undefined ? sourceIndex : -1
+                            model:                 rcMappingManager ? rcMappingManager.sourcesList : []
+                            currentIndex:          baseMappingRow.sourceIndex
                             sizeToContents:        true
                             Layout.preferredWidth: 140
-                            enabled:               !baseMappingRow.calibrating
-
-                            property var sourcesModel: rcMappingManager.sourcesList
-                            property var sourceIndex:  rcMappingManager.sourceIndexes[index]
+                            enabled:               !baseMappingRow.calibrating && !readOnly
 
                             onActivated: (newIndex) => {
-                                rcMappingManager.setSourceIndex(index, newIndex);
+                                if (activeProfile) activeProfile.setSourceIndex(index, newIndex);
                             }
                         }
 
                         QGCComboBox {
                             width:                 ScreenTools.defaultFontPixelWidth * 26
-                            model:                 optionsModel ? optionsModel : []
-                            currentIndex:          optionIndex !== undefined ? optionIndex : -1
+                            model:                 rcMappingManager && baseMappingRow.isValidSource
+                                                    ? rcMappingManager.optionsList[baseMappingRow.sourceIndex] : []
+                            currentIndex:          baseMappingRow.optionIndex
                             sizeToContents:        true
                             Layout.preferredWidth: 140
-                            enabled:               !baseMappingRow.isUnset && !baseMappingRow.calibrating
-
-                            property var sourceIndex:  rcMappingManager.sourceIndexes[index]
-                            property var optionsModel: rcMappingManager.optionsList[sourceIndex]
-                            property var optionIndex:  rcMappingManager.optionIndexes[index]
+                            enabled:               !baseMappingRow.isUnset && !baseMappingRow.calibrating && !readOnly
 
                             onActivated: (newIndex) => {
-                                rcMappingManager.setOptionIndex(index, newIndex);
+                                if (activeProfile) activeProfile.setOptionIndex(index, newIndex);
                             }
                         }
 
@@ -138,10 +196,10 @@ ColumnLayout {
                             id:      baseMappingInverseCheck
                             text:    qsTr("Inverse")
                             checked: modelData.isReversed
-                            enabled: baseMappingRow.isValid && !baseMappingRow.calibrating
+                            enabled: baseMappingRow.isValid && baseMappingRow.editable
 
                             onClicked: {
-                                rcMappingManager.setIsReversed(mappingIndex, checked)
+                                if (activeProfile) activeProfile.setIsReversed(index, checked);
                             }
 
                             Connections {
@@ -153,84 +211,91 @@ ColumnLayout {
                         }
 
                         QGCButton {
-                            id:    resetMappingButton
-                            text:  qsTr("Reset")
-                            width: ScreenTools.defaultFontPixelWidth * 15
+                            text:    qsTr("Reset")
+                            width:   ScreenTools.defaultFontPixelWidth * 15
+                            enabled: !readOnly
 
-                            onClicked:  {
-                                rcMappingManager.resetMapping(index);
+                            onClicked: {
+                                if (activeProfile) activeProfile.resetMapping(index);
                             }
                         }
 
                         QGCCheckBox {
                             id:      baseMappingCheckCheck
                             text:    qsTr("ON Check")
-                            checked: rcMappingManager.checks[index]
-                            enabled: baseMappingRow.isValid && !baseMappingRow.calibrating
+                            checked: activeProfile ? activeProfile.checks[index] : false
+                            enabled: baseMappingRow.isValid && baseMappingRow.editable
                             Layout.alignment: Qt.AlignVCenter
 
                             onClicked: {
-                                rcMappingManager.setCheck(index, checked);
+                                if (activeProfile) activeProfile.setCheck(index, checked);
                             }
 
                             Connections {
-                                target: rcMappingManager
+                                target: activeProfile
                                 onChecksChanged: {
-                                    baseMappingCheckCheck.checked = rcMappingManager.checks[index];
+                                    baseMappingCheckCheck.checked =
+                                        activeProfile ? activeProfile.checks[index] : false;
                                 }
                             }
                         }
 
                         QGCLabel {
-                            text: qsTr("Min:")
-                            visible: rcMappingManager.checks[index]
+                            text:             qsTr("Min:")
+                            visible:          activeProfile ? activeProfile.checks[index] : false
                             Layout.alignment: Qt.AlignVCenter
                         }
 
                         QGCTextField {
-                            id:      baseCheckMinField
-                            text:    rcMappingManager.checkMins[index]
-                            visible: rcMappingManager.checks[index]
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            id:                    baseCheckMinField
+                            text:                  activeProfile ? activeProfile.checkMins[index] : 1000
+                            visible:               activeProfile ? activeProfile.checks[index] : false
+                            inputMethodHints:      Qt.ImhFormattedNumbersOnly
                             Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                            Layout.alignment: Qt.AlignVCenter
+                            Layout.alignment:      Qt.AlignVCenter
+                            enabled:               baseMappingRow.editable
 
                             onEditingFinished: {
                                 let value = parseFloat(text);
-                                rcMappingManager.setCheckMin(index, isNaN(value) ? 1000 : value);
+                                if (activeProfile)
+                                    activeProfile.setCheckMin(index, isNaN(value) ? 1000 : value);
                             }
 
                             Connections {
-                                target: rcMappingManager
+                                target: activeProfile
                                 onCheckMinsChanged: {
-                                    baseCheckMinField.text = rcMappingManager.checkMins[index];
+                                    baseCheckMinField.text =
+                                        activeProfile ? activeProfile.checkMins[index] : 1000;
                                 }
                             }
                         }
 
                         QGCLabel {
-                            text: qsTr("Max:")
-                            visible: rcMappingManager.checks[index]
+                            text:             qsTr("Max:")
+                            visible:          activeProfile ? activeProfile.checks[index] : false
                             Layout.alignment: Qt.AlignVCenter
                         }
 
                         QGCTextField {
-                            id:      baseCheckMaxField
-                            text:    rcMappingManager.checkMaxs[index]
-                            visible: rcMappingManager.checks[index]
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            id:                    baseCheckMaxField
+                            text:                  activeProfile ? activeProfile.checkMaxs[index] : 2000
+                            visible:               activeProfile ? activeProfile.checks[index] : false
+                            inputMethodHints:      Qt.ImhFormattedNumbersOnly
                             Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                            Layout.alignment: Qt.AlignVCenter
+                            Layout.alignment:      Qt.AlignVCenter
+                            enabled:               baseMappingRow.editable
 
                             onEditingFinished: {
                                 let value = parseFloat(text);
-                                rcMappingManager.setCheckMax(index, isNaN(value) ? 2000 : value);
+                                if (activeProfile)
+                                    activeProfile.setCheckMax(index, isNaN(value) ? 2000 : value);
                             }
 
                             Connections {
-                                target: rcMappingManager
+                                target: activeProfile
                                 onCheckMaxsChanged: {
-                                    baseCheckMaxField.text = rcMappingManager.checkMaxs[index];
+                                    baseCheckMaxField.text =
+                                        activeProfile ? activeProfile.checkMaxs[index] : 2000;
                                 }
                             }
                         }
@@ -240,18 +305,21 @@ ColumnLayout {
         }
     }
 
+    // =========================================================================
+    // Advanced settings
+    // =========================================================================
+
     Component {
         id: advancedSettings
 
         ColumnLayout {
             Repeater {
-                model: rcMappingManager ? rcMappingManager.mappersModel : 0
+                model: activeProfile ? activeProfile.mappersModel : 0
                 width: parent.width
 
                 Rectangle {
                     required property int index
 
-                    id:             mappingRect
                     color:          Qt.rgba(0, 0, 0, 0)
                     border.color:   Qt.rgba(1, 1, 1, 1)
                     border.width:   1
@@ -259,7 +327,7 @@ ColumnLayout {
                     implicitHeight: advancedMappingRow.implicitHeight + 12
                     implicitWidth:  advancedMappingRow.implicitWidth + 12
 
-                    property var modelData: rcMappingManager.mappersModel[index]
+                    property var modelData: activeProfile ? activeProfile.mappersModel[index] : null
 
                     RowLayout {
                         id:           advancedMappingRow
@@ -267,69 +335,62 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 6
 
-                        property int sourceIndex:    rcMappingManager.sourceIndexes[index];
-                        property int optionIndex:    rcMappingManager.optionIndexes[index];
-                        property bool calibrating:   rcMappingManager.calibrationSeconds[index] > 0
-                        property bool isUnset:       sourceIndex < 0 || sourceIndex >= 2
-                        property bool isValidSource: rcMappingManager.sourcesList[sourceIndex] != undefined
-                        property bool isValidOption: isValidSource && rcMappingManager.optionsList[sourceIndex][optionIndex] != undefined
+                        property int  sourceIndex:   activeProfile ? activeProfile.sourceIndexes[index] : 0
+                        property int  optionIndex:   activeProfile ? activeProfile.optionIndexes[index] : -1
+                        property bool calibrating:   activeProfile ? activeProfile.calibrationSeconds[index] > 0 : false
+                        property bool isUnset:       sourceIndex <= 0
+                        property bool isValidSource: rcMappingManager && rcMappingManager.sourcesList[sourceIndex] !== undefined
+                        property bool isValidOption: isValidSource && rcMappingManager.optionsList[sourceIndex][optionIndex] !== undefined
                         property bool isValid:       !isUnset && isValidSource && isValidOption
+                        property bool editable:      !readOnly && !calibrating
 
                         QGCLabel {
-                            id:                    mappingLabel
                             text:                  (index + 1).toString()
                             Layout.preferredWidth: 16
                             Layout.alignment:      Qt.AlignVCenter
                         }
+
                         ColumnLayout {
-                            id:               mappingColumn
                             Layout.alignment: Qt.AlignVCenter
 
                             QGCComboBox {
-                                id:                    sourceCombo
                                 width:                 ScreenTools.defaultFontPixelWidth * 26
-                                model:                 sourcesModel ? sourcesModel : []
-                                currentIndex:          sourceIndex !== undefined ? sourceIndex : -1
+                                model:                 rcMappingManager ? rcMappingManager.sourcesList : []
+                                currentIndex:          advancedMappingRow.sourceIndex
                                 sizeToContents:        true
                                 Layout.preferredWidth: 140
-                                enabled:               !advancedMappingRow.calibrating
-
-                                property var sourcesModel: rcMappingManager.sourcesList
-                                property var sourceIndex:  rcMappingManager.sourceIndexes[index]
+                                enabled:               !advancedMappingRow.calibrating && !readOnly
 
                                 onActivated: (newIndex) => {
-                                    rcMappingManager.setSourceIndex(index, newIndex);
+                                    if (activeProfile) activeProfile.setSourceIndex(index, newIndex);
                                 }
                             }
+
                             QGCComboBox {
-                                id:                    optionCombo
                                 width:                 ScreenTools.defaultFontPixelWidth * 26
-                                model:                 optionsModel ? optionsModel : []
-                                currentIndex:          optionIndex !== undefined ? optionIndex : -1
+                                model:                 rcMappingManager && advancedMappingRow.isValidSource
+                                                        ? rcMappingManager.optionsList[advancedMappingRow.sourceIndex] : []
+                                currentIndex:          advancedMappingRow.optionIndex
                                 sizeToContents:        true
                                 Layout.preferredWidth: 140
-                                enabled:               !advancedMappingRow.isUnset && !advancedMappingRow.calibrating
-
-                                property var sourceIndex:  rcMappingManager.sourceIndexes[index]
-                                property var optionsModel: rcMappingManager.optionsList[sourceIndex]
-                                property var optionIndex:  rcMappingManager.optionIndexes[index]
+                                enabled:               !advancedMappingRow.isUnset && !advancedMappingRow.calibrating && !readOnly
 
                                 onActivated: (newIndex) => {
-                                    rcMappingManager.setOptionIndex(index, newIndex);
+                                    if (activeProfile) activeProfile.setOptionIndex(index, newIndex);
                                 }
                             }
                         }
+
                         ColumnLayout {
                             RowLayout {
                                 QGCTextField {
-                                    id:      inMinValue
                                     text:    modelData.inMin
-                                    enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                    enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                     onEditingFinished: {
                                         let value = parseFloat(text);
-                                        rcMappingManager.setInMin(index, isNaN(value) ? 0.0 : value);
-                                        rcMappingManager.setManualSetFlag(index, true);
+                                        if (activeProfile)
+                                            activeProfile.setInMin(index, isNaN(value) ? 0.0 : value);
                                     }
                                 }
 
@@ -345,10 +406,10 @@ ColumnLayout {
                                         anchors.left:   parent.left
                                         anchors.top:    parent.top
                                         anchors.bottom: parent.bottom
-                                        width:          scale * parent.width
+                                        width:          (modelData.isReversed
+                                                         ? 1.0 - modelData.normalizedValue
+                                                         : modelData.normalizedValue) * parent.width
                                         radius:         4
-
-                                        property real scale: modelData.isReversed ? (1.0 - modelData.normalizedValue) : modelData.normalizedValue
                                     }
 
                                     QGCLabel {
@@ -358,28 +419,26 @@ ColumnLayout {
                                 }
 
                                 QGCTextField {
-                                    id:      inMaxValue
                                     text:    modelData.inMax
-                                    enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                    enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                     onEditingFinished: {
                                         let value = parseFloat(text);
-                                        rcMappingManager.setInMax(index, isNaN(value) ? 0.0 : value);
-                                        rcMappingManager.setManualSetFlag(index, true);
+                                        if (activeProfile)
+                                            activeProfile.setInMax(index, isNaN(value) ? 0.0 : value);
                                     }
                                 }
                             }
 
                             RowLayout {
                                 QGCTextField {
-                                    id:      outMinValue
                                     text:    modelData.outMin
-                                    enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                    enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                     onEditingFinished: {
                                         let value = parseFloat(text);
-                                        rcMappingManager.setOutMin(index, isNaN(value) ? 0.0 : value);
-                                        rcMappingManager.setManualSetFlag(index, true);
+                                        if (activeProfile)
+                                            activeProfile.setOutMin(index, isNaN(value) ? 0.0 : value);
                                     }
                                 }
 
@@ -406,14 +465,13 @@ ColumnLayout {
                                 }
 
                                 QGCTextField {
-                                    id:      outMaxValue
                                     text:    modelData.outMax
-                                    enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                    enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                     onEditingFinished: {
                                         let value = parseFloat(text);
-                                        rcMappingManager.setOutMax(index, isNaN(value) ? 0.0 : value);
-                                        rcMappingManager.setManualSetFlag(index, true);
+                                        if (activeProfile)
+                                            activeProfile.setOutMax(index, isNaN(value) ? 0.0 : value);
                                     }
                                 }
                             }
@@ -424,10 +482,10 @@ ColumnLayout {
                                 id:      mappingInverseCheck
                                 text:    qsTr("Inverse")
                                 checked: modelData.isReversed
-                                enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                 onClicked: {
-                                    rcMappingManager.setIsReversed(index, checked)
+                                    if (activeProfile) activeProfile.setIsReversed(index, checked);
                                 }
 
                                 Connections {
@@ -442,10 +500,10 @@ ColumnLayout {
                                 id:      mappingClampCheck
                                 text:    qsTr("Clamp")
                                 checked: modelData.IsClamping
-                                enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                 onClicked: {
-                                    rcMappingManager.setIsClamping(index, checked)
+                                    if (activeProfile) activeProfile.setIsClamping(index, checked);
                                 }
 
                                 Connections {
@@ -455,52 +513,31 @@ ColumnLayout {
                                     }
                                 }
                             }
-
-                            QGCCheckBox {
-                                id:      mappingManualCheck
-                                text:    qsTr("Manual configuration")
-                                checked: rcMappingManager.manualSetFlags[index]
-                                enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
-
-                                onClicked: {
-                                    rcMappingManager.setManualSetFlag(index, checked);
-                                }
-
-                                Connections {
-                                    target: rcMappingManager
-                                    onManualSetFlagsChanged: {
-                                        mappingManualCheck.checked = rcMappingManager.manualSetFlags[index];
-                                    }
-                                }
-                            }
                         }
 
                         QGCButton {
-                            id:                    calibrateMappingButton
-                            text:                  !advancedMappingRow.calibrating ? qsTr("Calibrate") : qsTr("Stop Calibration (" + seconds + "s)")
-                            width:                 ScreenTools.defaultFontPixelWidth * 15
+                            text:                  advancedMappingRow.calibrating
+                                                   ? qsTr("Stop Calibration (%1s)").arg(activeProfile ? activeProfile.calibrationSeconds[index] : 0)
+                                                   : qsTr("Calibrate")
                             Layout.preferredWidth: 140
-                            enabled:               advancedMappingRow.isValid
+                            enabled:               advancedMappingRow.isValid && !readOnly
 
-                            property var seconds: rcMappingManager.calibrationSeconds[index]
-
-                            onClicked:  {
-                                if (!advancedMappingRow.calibrating) {
-                                    rcMappingManager.calibrateMapping(index);
-                                }
-                                else {
-                                    rcMappingManager.stopCalibratingMapping(index);
-                                }
+                            onClicked: {
+                                if (!activeProfile) return;
+                                if (advancedMappingRow.calibrating)
+                                    activeProfile.stopCalibratingMapping(index);
+                                else
+                                    activeProfile.calibrateMapping(index);
                             }
                         }
 
                         QGCButton {
-                            id:    resetMappingButton
-                            text:  qsTr("Reset")
-                            width: ScreenTools.defaultFontPixelWidth * 15
+                            text:    qsTr("Reset")
+                            width:   ScreenTools.defaultFontPixelWidth * 15
+                            enabled: !readOnly
 
-                            onClicked:  {
-                                rcMappingManager.resetMapping(index);
+                            onClicked: {
+                                if (activeProfile) activeProfile.resetMapping(index);
                             }
                         }
 
@@ -511,76 +548,85 @@ ColumnLayout {
                             QGCCheckBox {
                                 id:      mappingCheckCheck
                                 text:    qsTr("ON Check")
-                                checked: rcMappingManager.checks[index]
-                                enabled: advancedMappingRow.isValid && !advancedMappingRow.calibrating
+                                checked: activeProfile ? activeProfile.checks[index] : false
+                                enabled: advancedMappingRow.isValid && advancedMappingRow.editable
 
                                 onClicked: {
-                                    rcMappingManager.setCheck(index, checked);
+                                    if (activeProfile) activeProfile.setCheck(index, checked);
                                 }
 
                                 Connections {
-                                    target: rcMappingManager
+                                    target: activeProfile
                                     onChecksChanged: {
-                                        mappingCheckCheck.checked = rcMappingManager.checks[index];
+                                        mappingCheckCheck.checked =
+                                            activeProfile ? activeProfile.checks[index] : false;
                                     }
                                 }
                             }
 
                             RowLayout {
-                                spacing: 5
-                                visible: rcMappingManager.checks[index]
+                                spacing:          5
+                                visible:          activeProfile ? activeProfile.checks[index] : false
                                 Layout.alignment: Qt.AlignVCenter
 
                                 QGCLabel {
-                                    text: qsTr("Min:")
+                                    text:             qsTr("Min:")
                                     Layout.alignment: Qt.AlignVCenter
                                 }
+
                                 QGCTextField {
-                                    id:      advCheckMinField
-                                    text:    rcMappingManager.checkMins[index]
-                                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                                    id:                    advCheckMinField
+                                    text:                  activeProfile ? activeProfile.checkMins[index] : 1000
+                                    inputMethodHints:      Qt.ImhFormattedNumbersOnly
                                     Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                                    Layout.alignment: Qt.AlignVCenter
+                                    Layout.alignment:      Qt.AlignVCenter
+                                    enabled:               advancedMappingRow.editable
 
                                     onEditingFinished: {
                                         let value = parseFloat(text);
-                                        rcMappingManager.setCheckMin(index, isNaN(value) ? 1000 : value);
+                                        if (activeProfile)
+                                            activeProfile.setCheckMin(index, isNaN(value) ? 1000 : value);
                                     }
 
                                     Connections {
-                                        target: rcMappingManager
+                                        target: activeProfile
                                         onCheckMinsChanged: {
-                                            advCheckMinField.text = rcMappingManager.checkMins[index];
+                                            advCheckMinField.text =
+                                                activeProfile ? activeProfile.checkMins[index] : 1000;
                                         }
                                     }
                                 }
                             }
 
                             RowLayout {
-                                spacing: 5
-                                visible: rcMappingManager.checks[index]
+                                spacing:          5
+                                visible:          activeProfile ? activeProfile.checks[index] : false
                                 Layout.alignment: Qt.AlignVCenter
 
                                 QGCLabel {
-                                    text: qsTr("Max:")
+                                    text:             qsTr("Max:")
                                     Layout.alignment: Qt.AlignVCenter
                                 }
+
                                 QGCTextField {
-                                    id:      advCheckMaxField
-                                    text:    rcMappingManager.checkMaxs[index]
-                                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                                    id:                    advCheckMaxField
+                                    text:                  activeProfile ? activeProfile.checkMaxs[index] : 2000
+                                    inputMethodHints:      Qt.ImhFormattedNumbersOnly
                                     Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                                    Layout.alignment: Qt.AlignVCenter
+                                    Layout.alignment:      Qt.AlignVCenter
+                                    enabled:               advancedMappingRow.editable
 
                                     onEditingFinished: {
                                         let value = parseFloat(text);
-                                        rcMappingManager.setCheckMax(index, isNaN(value) ? 2000 : value);
+                                        if (activeProfile)
+                                            activeProfile.setCheckMax(index, isNaN(value) ? 2000 : value);
                                     }
 
                                     Connections {
-                                        target: rcMappingManager
+                                        target: activeProfile
                                         onCheckMaxsChanged: {
-                                            advCheckMaxField.text = rcMappingManager.checkMaxs[index];
+                                            advCheckMaxField.text =
+                                                activeProfile ? activeProfile.checkMaxs[index] : 2000;
                                         }
                                     }
                                 }
@@ -592,21 +638,173 @@ ColumnLayout {
         }
     }
 
+    // =========================================================================
+    // Global reset buttons
+    // =========================================================================
+
     RowLayout {
         QGCButton {
-            id:         resetMappingsButton
-            text:       qsTr("Reset Mappings")
-            width:      ScreenTools.defaultFontPixelWidth * 15
-            onClicked:  {
-                rcMappingManager.resetMappingsToDefault();
+            text:    qsTr("Reset Mappings")
+            width:   ScreenTools.defaultFontPixelWidth * 15
+            enabled: !readOnly
+            onClicked: {
+                if (activeProfile) activeProfile.resetMappingsToDefault();
             }
         }
+
         QGCButton {
-            id:         resetChecksButton
-            text:       qsTr("Reset Checks")
-            width:      ScreenTools.defaultFontPixelWidth * 15
-            onClicked:  {
-                rcMappingManager.resetChecksToDefault();
+            text:    qsTr("Reset Checks")
+            width:   ScreenTools.defaultFontPixelWidth * 15
+            enabled: !readOnly
+            onClicked: {
+                if (activeProfile) activeProfile.resetChecksToDefault();
+            }
+        }
+    }
+
+    // =========================================================================
+    // Dialogs
+    // =========================================================================
+
+    Dialog {
+        id:       copyProfileDialog
+        modal:    true
+        width:    ScreenTools.defaultFontPixelWidth * 50
+        padding:  ScreenTools.defaultFontPixelWidth
+
+        background: Rectangle {
+            color:        QGroundControl.palette.window
+            border.color: QGroundControl.palette.windowBorder
+            border.width: 1
+        }
+
+        header: Rectangle {
+            color:          QGroundControl.palette.windowShade
+            implicitHeight: copyProfileTitle.implicitHeight
+                            + ScreenTools.defaultFontPixelHeight * 0.75
+
+            QGCLabel {
+                id:     copyProfileTitle
+                text:   qsTr("Copy Profile")
+                anchors.centerIn: parent
+                font.bold: true
+                color:  QGroundControl.palette.text
+            }
+        }
+
+        contentItem: ColumnLayout {
+            spacing: ScreenTools.defaultFontPixelHeight * 0.5
+
+            QGCLabel {
+                text:             qsTr("Copy '%1' as:").arg(activeProfile ? activeProfile.name : "")
+                Layout.fillWidth: true
+                color:            QGroundControl.palette.text
+            }
+
+            QGCTextField {
+                id:                    newProfileNameField
+                Layout.fillWidth:      true
+                Layout.preferredWidth: 0          // разрешаем сжатие ниже implicitWidth
+                placeholderText:       qsTr("New profile name")
+            }
+        }
+
+        footer: Rectangle {
+            color:          QGroundControl.palette.window
+            implicitHeight: copyProfileButtonRow.implicitHeight
+                            + ScreenTools.defaultFontPixelHeight * 0.75
+
+            RowLayout {
+                id:            copyProfileButtonRow
+                anchors.centerIn: parent
+                spacing:       ScreenTools.defaultFontPixelWidth
+
+                QGCButton {
+                    text:    qsTr("Cancel")
+                    onClicked: copyProfileDialog.close()
+                }
+
+                QGCButton {
+                    text:    qsTr("OK")
+                    onClicked: {
+                        var newName = newProfileNameField.text.trim();
+                        if (newName !== "" && rcMappingManager) {
+                            if (rcMappingManager.copyProfile(newName)) {
+                                rcMappingManager.setActiveProfile(newName);
+                            } else {
+                                console.warn("copyProfile failed for name:", newName);
+                            }
+                        }
+                        copyProfileDialog.close();
+                    }
+                }
+            }
+        }
+
+        onAboutToShow: {
+            newProfileNameField.text = "";
+        }
+    }
+
+    Dialog {
+        id:       deleteProfileDialog
+        modal:    true
+        width:    ScreenTools.defaultFontPixelWidth * 50
+        padding:  ScreenTools.defaultFontPixelWidth
+
+        background: Rectangle {
+            color:        QGroundControl.palette.window
+            border.color: QGroundControl.palette.windowBorder
+            border.width: 1
+        }
+
+        header: Rectangle {
+            color:          QGroundControl.palette.windowShade
+            implicitHeight: deleteProfileTitle.implicitHeight
+                            + ScreenTools.defaultFontPixelHeight * 0.75
+
+            QGCLabel {
+                id:     deleteProfileTitle
+                text:   qsTr("Delete Profile")
+                anchors.centerIn: parent
+                font.bold: true
+                color:  QGroundControl.palette.text
+            }
+        }
+
+        contentItem: ColumnLayout {
+            spacing: ScreenTools.defaultFontPixelHeight * 0.5
+
+            QGCLabel {
+                text:             qsTr("Delete profile '%1'?").arg(activeProfile ? activeProfile.name : "")
+                Layout.fillWidth: true
+                color:            QGroundControl.palette.text
+            }
+        }
+
+        footer: Rectangle {
+            color:          QGroundControl.palette.window
+            implicitHeight: deleteProfileButtonRow.implicitHeight
+                            + ScreenTools.defaultFontPixelHeight * 0.75
+
+            RowLayout {
+                id:            deleteProfileButtonRow
+                anchors.centerIn: parent
+                spacing:       ScreenTools.defaultFontPixelWidth
+
+                QGCButton {
+                    text:    qsTr("Cancel")
+                    onClicked: deleteProfileDialog.close()
+                }
+
+                QGCButton {
+                    text:    qsTr("OK")
+                    onClicked: {
+                        if (activeProfile && rcMappingManager)
+                            rcMappingManager.deleteProfile(activeProfile.name);
+                        deleteProfileDialog.close();
+                    }
+                }
             }
         }
     }

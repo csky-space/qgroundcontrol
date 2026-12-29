@@ -29,19 +29,28 @@ import QGroundControl.ScreenTools   1.0
 import QGroundControl.Vehicle       1.0
 
 ToolStripAction {
-    id:         antennaConfigurationIcon
-    text:       "Antenna" + getAntennaSuffix();
-    iconSource: "qrc:/qmlimages/icon-antenna.svg"
-    enabled:    true
+    id:            antennaConfigurationIcon
+    text:          "Antenna" + getAntennaSuffix();
+    iconSource:    _telemetryAlive ? "qrc:/qmlimages/icon-antenna-ok.svg" : "qrc:/qmlimages/icon-antenna.svg"
+    fullColorIcon: true
+    enabled:       true
+
+    readonly property var  _antennaController: QGroundControl.antennaController ? QGroundControl.antennaController : null
+    readonly property var  _antennaSettings:   _antennaController ? _antennaController.settings : null
+    readonly property var  _antennaTelemetry:  _antennaController ? _antennaController.telemetry : null
+    readonly property var  _antennaApi:        _antennaController ? _antennaController.api      : null
+    readonly property bool _apiBusy:           _antennaApi ? _antennaApi.isBusy : false
+
+    property bool _telemetryAlive: _antennaTelemetry ? _antennaTelemetry.isAlive : false
 
     function getAntennaSuffix() {
-        if (!QGroundControl.antennaController) {
+        if (!_antennaController) {
             return "";
         }
-        if (QGroundControl.antennaController.currentAntenna === 0) {
+        if (_antennaController.currentAntenna === 0) {
             return " BK";
         }
-        if (QGroundControl.antennaController.currentAntenna === 1) {
+        if (_antennaController.currentAntenna === 1) {
             return " X";
         }
         return "";
@@ -54,9 +63,9 @@ ToolStripAction {
 
         property int dialSize:     ScreenTools.defaultFontPixelWidth * 30;
         property int targetAngle:  0;
-        property int currentAngle: QGroundControl.antennaController ? QGroundControl.antennaController.currentAngle : 0;
-        property int minAngle:     QGroundControl.antennaController ? QGroundControl.antennaController.minAngle : -180;
-        property int maxAngle:     QGroundControl.antennaController ? QGroundControl.antennaController.maxAngle : 180;
+        property int currentAngle: _antennaController ? _antennaController.currentAngle : 0;
+        property int minAngle:     _antennaSettings   ? _antennaSettings.minAngle     : -180;
+        property int maxAngle:     _antennaSettings   ? _antennaSettings.maxAngle     : 180;
 
         width:  mainLayout.implicitWidth
         height: mainLayout.implicitHeight
@@ -67,6 +76,19 @@ ToolStripAction {
 
         function normalizeTo180(angle) {
             return (((angle + 180) % 360 + 360) % 360) - 180;
+        }
+
+        Component.onCompleted: {
+            if (_antennaController) {
+                targetAngle = currentAngle;
+            }
+        }
+
+        Connections {
+            target: _antennaController
+            function onCurrentAngleChanged() {
+                antennaDropPanel.targetAngle = antennaDropPanel.currentAngle;
+            }
         }
 
         ColumnLayout {
@@ -167,15 +189,15 @@ ToolStripAction {
                     }
 
                     Connections {
-                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                        onMinAngleChanged: {
+                        target: _antennaSettings
+                        function onMinAngleChanged() {
                             dirCanvas._requestRedraw();
                         }
                     }
 
                     Connections {
-                        target:  QGroundControl.antennaController ? QGroundControl.antennaController : null
-                        onMaxAngleChanged: {
+                        target: _antennaSettings
+                        function onMaxAngleChanged() {
                             dirCanvas._requestRedraw();
                         }
                     }
@@ -321,8 +343,8 @@ ToolStripAction {
                             let value = parseFloat(text) ?? 0.0;
                             if (isNaN(value)) value = 0.0;
                             value = Math.min(Math.max(Math.round(value), antennaDropPanel.minAngle), antennaDropPanel.maxAngle);
-                            text = value
                             antennaDropPanel.targetAngle = value;
+                            text = Qt.binding(function() { return antennaDropPanel.targetAngle.toFixed(0); });
                         }
                     }
 
@@ -372,11 +394,11 @@ ToolStripAction {
                     text:                  "Turn to Target"
                     Layout.fillWidth:      true
                     Layout.preferredWidth: 0
-                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    enabled:               _antennaController ? !_antennaController.api.isBusy : false
 
                     onClicked: {
-                        if (QGroundControl.antennaController) {
-                            QGroundControl.antennaController.setCurrentAngle(Math.round(antennaDropPanel.targetAngle));
+                        if (_antennaController) {
+                            _antennaController.setCurrentAngle(Math.round(antennaDropPanel.targetAngle));
                         }
                     }
                 }
@@ -384,12 +406,12 @@ ToolStripAction {
                     text:                  "Turn to Zero"
                     Layout.fillWidth:      true
                     Layout.preferredWidth: 0
-                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    enabled:               _antennaController ? !_antennaController.api.isBusy : false
                     onClicked: {
-                        if (QGroundControl.antennaController) {
+                        if (_antennaController) {
                             antennaDropPanel.targetAngle = 0;
                             angleInput.text = antennaDropPanel.targetAngle.toFixed(0);
-                            QGroundControl.antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
+                            _antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
                         }
                     }
                 }
@@ -403,13 +425,13 @@ ToolStripAction {
                     text:                  "Rotate: -10"
                     Layout.fillWidth:      true
                     Layout.preferredWidth: 0
-                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    enabled:               _antennaController ? !_antennaController.api.isBusy : false
 
                     onClicked: {
-                        if (QGroundControl.antennaController) {
+                        if (_antennaController) {
                             antennaDropPanel.targetAngle = Math.min(Math.max(antennaDropPanel.currentAngle - 10, antennaDropPanel.minAngle), antennaDropPanel.maxAngle);
                             angleInput.text = antennaDropPanel.targetAngle.toFixed(0);
-                            QGroundControl.antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
+                            _antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
                         }
                     }
                 }
@@ -417,13 +439,13 @@ ToolStripAction {
                     text:                  "Rotate: +10"
                     Layout.fillWidth:      true
                     Layout.preferredWidth: 0
-                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
+                    enabled:               _antennaController ? !_antennaController.api.isBusy : false
 
                     onClicked: {
-                        if (QGroundControl.antennaController) {
+                        if (_antennaController) {
                             antennaDropPanel.targetAngle = Math.min(Math.max(antennaDropPanel.currentAngle + 10, antennaDropPanel.minAngle), antennaDropPanel.maxAngle);
                             angleInput.text = antennaDropPanel.targetAngle.toFixed(0);
-                            QGroundControl.antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
+                            _antennaController.setCurrentAngle(antennaDropPanel.targetAngle);
                         }
                     }
                 }
@@ -446,12 +468,12 @@ ToolStripAction {
                     text:                  "Antenna BK"
                     Layout.fillWidth:      true
                     Layout.preferredWidth: 0
-                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
-                    primary:               QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 0 : false
+                    enabled:               _antennaController ? !_antennaController.api.isBusy : false
+                    primary:               _antennaController ? _antennaController.currentAntenna === 0 : false
 
                     onClicked: {
-                        if (QGroundControl.antennaController) {
-                            QGroundControl.antennaController.setCurrentAntenna(0);
+                        if (_antennaController) {
+                            _antennaController.setCurrentAntenna(0);
                         }
                     }
                 }
@@ -460,12 +482,12 @@ ToolStripAction {
                     text:                  "Antenna X"
                     Layout.fillWidth:      true
                     Layout.preferredWidth: 0
-                    enabled:               QGroundControl.antennaController ? !QGroundControl.antennaController.isBusy : false
-                    primary:               QGroundControl.antennaController ? QGroundControl.antennaController.currentAntenna === 1 : false
+                    enabled:               _antennaController ? !_antennaController.api.isBusy : false
+                    primary:               _antennaController ? _antennaController.currentAntenna === 1 : false
 
                     onClicked: {
-                        if (QGroundControl.antennaController) {
-                            QGroundControl.antennaController.setCurrentAntenna(1);
+                        if (_antennaController) {
+                            _antennaController.setCurrentAntenna(1);
                         }
                     }
                 }

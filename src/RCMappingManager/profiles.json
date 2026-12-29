@@ -1,0 +1,79 @@
+[
+  {
+    "name": "Radiomaster TX12 for Venik (Linux)",
+    "applicableSystems": ["linux"],
+    "mappings": [
+      {
+        "source": "JoystickAxis", "option": 0,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": false, "checkMin": 1000, "checkMax": 2000
+      },
+      {
+        "source": "JoystickAxis", "option": 1,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": false, "checkMin": 1000, "checkMax": 2000
+      },
+      {
+        "source": "JoystickAxis", "option": 2,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": false, "checkMin": 1000, "checkMax": 2000
+      },
+      {
+        "source": "JoystickAxis", "option": 3,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": false, "checkMin": 1000, "checkMax": 2000
+      },
+      {
+        "source": "JoystickAxis", "option": 4,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": true, "checkMin": 950, "checkMax": 1050
+      },
+      {
+        "source": "JoystickAxis", "option": 5,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": true, "checkMin": 950, "checkMax": 1050
+      },
+      {
+        "source": "JoystickAxis", "option": 7,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": false, "checkMin": 1000, "checkMax": 2000
+      },
+      {
+        "source": "JoystickAxis", "option": 6,
+        "inMin": -32768, "inMax": 32767,
+        "outMin": 1000, "outMax": 2000,
+        "reversed": false, "clamping": true,
+        "check": true, "checkMin": 950, "checkMax": 1050
+      },
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000},
+      {"source": "Unset", "option": -1, "inMin": 0, "inMax": 1, "outMin": 1000, "outMax": 2000, "reversed": false, "clamping": true, "check": false, "checkMin": 1000, "checkMax": 2000}
+    ]
+  }
+]

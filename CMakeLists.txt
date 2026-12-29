@@ -155,6 +155,7 @@ find_package(Qt5 ${QT_VERSION}
 		TextToSpeech
 		Widgets
 		Xml
+		WebSockets
 	REQUIRED
 	HINTS
 		${QT_LIBRARY_HINTS}

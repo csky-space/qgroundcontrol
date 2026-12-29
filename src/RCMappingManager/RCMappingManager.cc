@@ -1,626 +1,369 @@
-
 #include "RCMappingManager.h"
+#include "RCMappingProfile.h"
 #include "RCMappingSourceType.h"
 #include "QGCApplication.h"
 
 #include <QQmlEngine>
+#include <QSettings>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QDebug>
+#include <QtGlobal>
 
-#include "Vehicle.h"
-#include "ServoController/ServoController.h"
+#include <array>
+
 #include "Joystick.h"
+#include "ServoController/ServoController.h"
 
 Q_LOGGING_CATEGORY(RCMappingManagerLog, "RCMappingManagerLog")
 
 RCMappingManager::RCMappingManager(Joystick* joystick)
-    : _joystick(joystick)
-    , _sourceIndexes(cMaxRcChannels)
-    , _optionIndexes(cMaxRcChannels) {
+    : _joystick(joystick) {
     QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
 }
 
 RCMappingManager::~RCMappingManager() {
-    for (int32_t i = 0; i < _mappersModel.size(); i++) {
-        RCRangeMapper* mapper = _mappersModel[i].value<RCRangeMapper*>();
-        mapper->deleteLater();
-    }
-    for (int32_t i = 0; i < _calibrationTimers.size(); i++) {
-        _calibrationTimers[i]->deleteLater();
-    }
+    for (auto* p : _profiles) { p->setParent(nullptr); delete p; }
 }
 
 void RCMappingManager::init() {
-    // initialize flags
-    for (int32_t i = 0; i < RCMappingManager::cMaxRcChannels; i++) {
-        _manualSetFlags.push_back(false);
-    }
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    setCurrentSystemId("linux");
+#elif defined(Q_OS_ANDROID)
+    setCurrentSystemId("android");
+#elif defined(Q_OS_WIN)
+    setCurrentSystemId("windows");
+#endif
 
-    // Initialize sources
-    int32_t sourcesCount = static_cast<int32_t>(RCMappingSourceType::COUNT);
-    for (int32_t sourceIndex = 0; sourceIndex < sourcesCount; sourceIndex++) {
-        _sourcesList.push_back(toString(static_cast<RCMappingSourceType>(sourceIndex)));
-    }
-    _sourcesList.push_back("Unset");
+    _initSourcesAndOptions();
+    _loadBuiltInProfiles();
+    _loadUserProfiles();
+    _loadManagerSettings();
 
-    // Initialize options
-    _optionsList.resize(sourcesCount + 1);
-    for (int32_t axisIndex = 0; axisIndex < _joystick->axisCount(); axisIndex++) {
-        _optionsList[static_cast<int32_t>(RCMappingSourceType::JoystickAxis)].push_back(QString("Axis") + QString::number(axisIndex));
-    }
-    for (int32_t buttonIndex = 0; buttonIndex < _joystick->totalButtonCount(); buttonIndex++) {
-        _optionsList[static_cast<int32_t>(RCMappingSourceType::JoystickButton)].push_back(QString("Button") + QString::number(buttonIndex));
-    }
-
-    // initialize mappers
-    for (int32_t i = 0; i < RCMappingManager::cMaxRcChannels; i++) {
-        RCRangeMapper* mapper = new RCRangeMapper();
-        QQmlEngine::setObjectOwnership(mapper, QQmlEngine::CppOwnership);
-        _mappersModel.append(QVariant::fromValue(mapper));
-    }
-
-    // init calibration timers
-    for (int32_t i = 0; i < RCMappingManager::cMaxRcChannels; i++) {
-        _calibrationSeconds.push_back(0);
-        _calibrationTimers.push_back(new QTimer());
-        _calibrationTimers[i]->setInterval(1000);
-        connect(_calibrationTimers[i], &QTimer::timeout, [this, i]() {
-            if (_calibrationSeconds[i] > 0) {
-                _calibrationSeconds[i] -= 1;
-            }
-            if(_calibrationSeconds[i] == 0) {
-                _calibrationTimers[i]->stop();
-                _saveSettings();
-            }
-            emit this->calibrationSecondsChanged();
-        });
+    if (!_activeProfile) {
+        RCMappingProfile* def = _findProfile("Radiomaster TX12 for Venik (Linux)");
+        if (!def) {
+            def = _findProfile("Default");
+        }
+        if (!def && !_profiles.isEmpty()) def = _profiles.first();
+        _setActiveProfileInternal(def);
     }
 
     emit sourcesListChanged();
     emit optionsListChanged();
-    emit mappersModelChanged();
+    emit profilesChanged();
 
-    resetToDefault(false);
-
-    _loadSettings();
-
-    connect(_joystick, &Joystick::axisValuesPolled, this, &RCMappingManager::onAxisValuesPolled);
+    connect(_joystick, &Joystick::axisValuesPolled,   this, &RCMappingManager::onAxisValuesPolled);
     connect(_joystick, &Joystick::buttonValuesPolled, this, &RCMappingManager::onButtonValuesPolled);
 }
 
-float RCMappingManager::getMappedValue(int mappingIndex, float defaultValue, bool allowInvalidated) {
-    if (mappingIndex < 0 || mappingIndex >= _mappersModel.size()) {
-        qCWarning(RCMappingManagerLog) << "getMappingValue: Mapping index out of range:" << mappingIndex;
-        return defaultValue;
+void RCMappingManager::_initSourcesAndOptions() {
+    const int count = static_cast<int>(RCMappingSourceType::COUNT);
+    _sourcesList.clear();
+    _optionsCounts.resize(count);
+    for (int i = 0; i < count; i++) {
+        _sourcesList.append(toString(static_cast<RCMappingSourceType>(i)));
     }
 
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
+    _optionsList.resize(count);
 
-    if (mapper->isValueMapped() || allowInvalidated) {
-        return mapper->mappedValue();
+    _optionsList[static_cast<int>(RCMappingSourceType::Unset)].clear();
+    _optionsCounts[static_cast<int>(RCMappingSourceType::Unset)] = 0;
+
+    auto& axisList = _optionsList[static_cast<int>(RCMappingSourceType::JoystickAxis)];
+    for (int i = 0; i < _joystick->axisCount(); i++) {
+        axisList.append(QString("Axis") + QString::number(i));
+    }
+    _optionsCounts[static_cast<int>(RCMappingSourceType::JoystickAxis)] = axisList.size();
+
+    auto& btnList = _optionsList[static_cast<int>(RCMappingSourceType::JoystickButton)];
+    for (int i = 0; i < _joystick->totalButtonCount(); i++) {
+        btnList.append(QString("Button") + QString::number(i));
+    }
+    _optionsCounts[static_cast<int>(RCMappingSourceType::JoystickButton)] = btnList.size();
+
+    auto& fixedList = _optionsList[static_cast<int>(RCMappingSourceType::Fixed)];
+    fixedList.append("Fixed");
+    _optionsCounts[static_cast<int>(RCMappingSourceType::Fixed)] = 1;
+}
+
+void RCMappingManager::_loadBuiltInProfiles() {
+    bool hasDefault = false;
+
+    QFile f(":/RCMappingManager/profiles.json");
+    if (f.open(QIODevice::ReadOnly)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        const QJsonArray arr = doc.array();
+        for (const auto& v : arr) {
+            auto* p = new RCMappingProfile(this);
+            p->setOptionsCounts(_optionsCounts);
+            if (p->loadFromJson(v.toObject())) {
+                p->setBuiltIn(true);
+                if (p->name() == "Default") {
+                    hasDefault = true;
+                }
+                _profiles.append(p);
+            } else {
+                delete p;
+            }
+        }
+    } else {
+        qCWarning(RCMappingManagerLog) << "Built-in profiles.json not found in resources";
     }
 
-    return defaultValue;
+    if (!hasDefault) {
+        auto* def = new RCMappingProfile(this);
+        def->setOptionsCounts(_optionsCounts);
+        def->generateDefault();
+        def->setBuiltIn(true);
+        _profiles.prepend(def);
+    }
+}
+
+void RCMappingManager::_loadUserProfiles() {
+    QSettings s;
+    s.beginGroup(_userProfilesGroup);
+    const QStringList names = s.value("names").toStringList();
+    for (const QString& n : names) {
+        const QByteArray json = s.value(n).toByteArray();
+        if (json.isEmpty()) continue;
+        const QJsonDocument doc = QJsonDocument::fromJson(json);
+        auto* p = new RCMappingProfile(this);
+        p->setOptionsCounts(_optionsCounts);
+        if (p->loadFromJson(doc.object())) {
+            p->setBuiltIn(false);
+            _profiles.append(p);
+        } else {
+            delete p;
+        }
+    }
+    s.endGroup();
+}
+
+void RCMappingManager::_saveProfile(RCMappingProfile* p) {
+    if (!p || p->isBuiltIn()) return;
+
+    QSettings s;
+    s.beginGroup(_userProfilesGroup);
+    QStringList names = s.value("names").toStringList();
+    if (!names.contains(p->name())) {
+        names.append(p->name());
+    }
+    s.setValue("names", names);
+    s.setValue(p->name(), QJsonDocument(p->toJson()).toJson(QJsonDocument::Compact));
+    s.endGroup();
+}
+
+void RCMappingManager::_saveManagerSettings() {
+    QSettings s;
+    s.beginGroup(_settingsGroup);
+    s.setValue(_isAdvancedModeKey, _isAdvancedMode);
+    s.setValue(_activeProfileKey, _activeProfile ? _activeProfile->name() : QString());
+    s.endGroup();
+}
+
+void RCMappingManager::_loadManagerSettings() {
+    QSettings s;
+    s.beginGroup(_settingsGroup);
+    _isAdvancedMode = s.value(_isAdvancedModeKey, false).toBool();
+    const QString activeName = s.value(_activeProfileKey).toString();
+    s.endGroup();
+
+    if (!activeName.isEmpty()) {
+        if (auto* p = _findProfile(activeName)) {
+            _setActiveProfileInternal(p);
+        }
+    }
+    emit isAdvancedModeChanged();
+}
+
+RCMappingProfile* RCMappingManager::_findProfile(const QString& name) const {
+    for (auto* p : _profiles) {
+        if (p->name() == name) {
+            return p;
+        }
+    }
+    return nullptr;
+}
+
+void RCMappingManager::_setActiveProfileInternal(RCMappingProfile* p) {
+    if (_activeProfile == p) return;
+
+    if (_activeProfile) {
+        _activeProfile->stopAllCalibration();
+        disconnect(_activeProfile, nullptr, this, nullptr);
+    }
+    _activeProfile = p;
+
+    if (_activeProfile) {
+        connect(_activeProfile, &RCMappingProfile::calibrationSecondsChanged, this, &RCMappingManager::calibrationSecondsChanged);
+        connect(_activeProfile, &RCMappingProfile::modified, this, [this]() {
+            _saveProfile(_activeProfile);
+        });
+    }
+
+    emit activeProfileChanged();
+    emit calibrationSecondsChanged();
+
+    _saveManagerSettings();
+}
+
+void RCMappingManager::setActiveProfile(const QString& name) {
+    if (auto* p = _findProfile(name)) {
+        _setActiveProfileInternal(p);
+    }
+}
+
+bool RCMappingManager::copyProfile(const QString& newName) {
+    if (!_activeProfile) {
+        qCWarning(RCMappingManagerLog) << "No profile to copy";
+        return false;
+    }
+    if (newName.isEmpty()) {
+        qCWarning(RCMappingManagerLog) << "No profile name specified";
+        return false;
+    }
+    if (_findProfile(newName)) {
+        qCWarning(RCMappingManagerLog) << "Profile with this name already exist:" << newName;
+        return false;
+    }
+
+    QJsonObject obj = _activeProfile->toJson();
+    obj["name"]     = newName;
+    obj["baseName"] = _activeProfile->name();
+
+    auto* real = new RCMappingProfile(this);
+    real->setOptionsCounts(_optionsCounts);
+    if (!real->loadFromJson(obj)) {
+        delete real;
+        return false;
+    }
+    real->setBuiltIn(false);
+
+    _profiles.append(real);
+    _saveProfile(real);
+    emit profilesChanged();
+    return true;
+}
+
+bool RCMappingManager::deleteProfile(const QString& name) {
+    for (int i = 0; i < _profiles.size(); i++) {
+        auto* p = _profiles[i];
+        if (p->name() != name || p->isBuiltIn()) continue;
+
+        if (p == _activeProfile) {
+            auto* def = _findProfile("Default");
+            _setActiveProfileInternal(def ? def : (_profiles.size() > 1 ? _profiles.first() : nullptr));
+        }
+        _profiles.removeAt(i);
+        p->deleteLater();
+
+        QSettings s;
+        s.beginGroup(_userProfilesGroup);
+        QStringList names = s.value("names").toStringList();
+        names.removeAll(name);
+        s.setValue("names", names);
+        s.remove(name);
+        s.endGroup();
+
+        emit profilesChanged();
+        return true;
+    }
+    return false;
+}
+
+QVariant RCMappingManager::activeProfile() const {
+    return _activeProfile ? QVariant::fromValue<QObject*>(_activeProfile) : QVariant();
+}
+
+QVariantList RCMappingManager::profiles() const {
+    QVariantList list;
+    for (auto* p : _profiles) {
+        if (!_currentSystemId.isEmpty() && !p->applicableSystems().isEmpty()
+            && !p->applicableSystems().contains(_currentSystemId))
+            continue;
+        list.append(QVariant::fromValue<QObject*>(p));
+    }
+    return list;
+}
+
+QVector<int> RCMappingManager::calibrationSeconds() const {
+    if (!_activeProfile) return QVector<int>(cMaxRcChannels, 0);
+    return _activeProfile->calibrationSeconds();
 }
 
 void RCMappingManager::setAdvancedMode(bool state) {
+    if (_isAdvancedMode == state) return;
     _isAdvancedMode = state;
     emit isAdvancedModeChanged();
+    _saveManagerSettings();
 }
 
-void RCMappingManager::setSourceIndex(int mappingIndex, int sourceIndex) {
-    if (mappingIndex < 0 || mappingIndex >= _mappersModel.size()) {
-        qCWarning(RCMappingManagerLog) << "setSourceIndex: Mapping index out of range:" << mappingIndex;
+void RCMappingManager::setCurrentSystemId(const QString& id) {
+    if (_currentSystemId == id) return;
+    _currentSystemId = id;
+    emit currentSystemIdChanged();
+    emit profilesChanged();
+}
+
+// ---------------------------------------------------------------------------
+// Calibration (proxied to active profile)
+// ---------------------------------------------------------------------------
+
+void RCMappingManager::calibrateMapping(int idx) {
+    if (!_activeProfile || _activeProfile->isBuiltIn()) {
+        qCWarning(RCMappingManagerLog) << "Cannot calibrate built-in profile";
         return;
     }
-
-    if (sourceIndex < 0 || sourceIndex >= _sourcesList.size()) {
-        qCWarning(RCMappingManagerLog) << "setSourceIndex: Source index out of range:" << sourceIndex;
-        return;
-    }
-
-    _sourceIndexes[mappingIndex] = sourceIndex;
-
-    emit sourceIndexesChanged();
-    emit optionIndexesChanged();
-
-    _updateMapping(mappingIndex);
+    _activeProfile->calibrateMapping(idx);
 }
 
-void RCMappingManager::setOptionIndex(int mappingIndex, int optionIndex) {
-    if (mappingIndex < 0 || mappingIndex >= _mappersModel.size()) {
-        qCWarning(RCMappingManagerLog) << "setOptionIndex: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    if (optionIndex < 0 || optionIndex >= _optionsList[_sourceIndexes[mappingIndex]].size()) {
-        qCWarning(RCMappingManagerLog) << "setOptionIndex: Option index out of range:" << optionIndex;
-        return;
-    }
-
-    _optionIndexes[mappingIndex] = optionIndex;
-
-    emit optionIndexesChanged();
-
-    _updateMapping(mappingIndex);
+void RCMappingManager::stopCalibratingMapping(int idx) {
+    if (!_activeProfile) return;
+    _activeProfile->stopCalibratingMapping(idx);
 }
 
-void RCMappingManager::setManualSetFlag(int mappingIndex, bool state) {
-    if (mappingIndex < 0 || mappingIndex >= _mappersModel.size()) {
-        qCWarning(RCMappingManagerLog) << "setManualSetFlag: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    _manualSetFlags[mappingIndex] = state;
-
-    emit manualSetFlagsChanged();
-
-    if (!state) {
-        resetMapping(mappingIndex);
-    } else {
-        _saveSettings();
-    }
-}
-
-void RCMappingManager::resetToDefault(bool save) {
-    resetChecksToDefault(false);
-    resetMappingsToDefault(false);
-    if (save) {
-        _saveSettings();
-    }
-}
-
-void RCMappingManager::resetMappingsToDefault(bool save) {
-    for (int32_t mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        if (mappingIndex < 8) {
-            _sourceIndexes[mappingIndex] = static_cast<int32_t>(RCMappingSourceType::JoystickAxis);
-            _optionIndexes[mappingIndex] = mappingIndex;
-        }
-        else if (mappingIndex < 16) {
-            _sourceIndexes[mappingIndex] = static_cast<int32_t>(RCMappingSourceType::JoystickButton);
-            _optionIndexes[mappingIndex] = mappingIndex - 8;
-        }
-        else {
-            _sourceIndexes[mappingIndex] = static_cast<int32_t>(RCMappingSourceType::COUNT);
-            _optionIndexes[mappingIndex] = -1;
-        }
-        resetMapping(mappingIndex, false);
-    }
-
-    emit sourceIndexesChanged();
-    emit optionIndexesChanged();
-
-    if (save) {
-        _saveSettings();
-    }
-}
-
-void RCMappingManager::resetChecksToDefault(bool save) {
-    _checks.resize(cMaxRcChannels);
-    _checkMins.resize(cMaxRcChannels);
-    _checkMaxs.resize(cMaxRcChannels);
-
-    for (int32_t mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        _checks[mappingIndex] = false;
-        _checkMins[mappingIndex] = 1000;
-        _checkMaxs[mappingIndex] = 2000;
-    }
-
-    _checks[4] = true;
-    _checkMins[4] = 950;
-    _checkMaxs[4] = 1050;
-    _checks[5] = true;
-    _checkMins[5] = 950;
-    _checkMaxs[5] = 1050;
-    _checks[7] = true;
-    _checkMins[7] = 950;
-    _checkMaxs[7] = 1050;
-
-    emit checksChanged();
-    emit checkMinsChanged();
-    emit checkMaxsChanged();
-
-    if (save) {
-        _saveSettings();
-    }
-}
-
-void RCMappingManager::_saveSettings() {
-    QSettings settings;
-
-    settings.beginGroup(_settingsGroup);
-    settings.setValue(QString(_isAdvancedModeKey), _isAdvancedMode);
-
-    for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        settings.setValue(QString(_sourceIndexKey).arg(mappingIndex), _sourceIndexes[mappingIndex]);
-        settings.setValue(QString(_optionIndexKey).arg(mappingIndex), _optionIndexes[mappingIndex]);
-        settings.setValue(QString(_manualSetFlagKey).arg(mappingIndex), _manualSetFlags[mappingIndex]);
-    }
-
-    for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-        settings.setValue(QString(_inMinKey).arg(mappingIndex), mapper->inMin());
-        settings.setValue(QString(_inMaxKey).arg(mappingIndex), mapper->inMax());
-        settings.setValue(QString(_outMinKey).arg(mappingIndex), mapper->outMin());
-        settings.setValue(QString(_outMaxKey).arg(mappingIndex), mapper->outMax());
-        settings.setValue(QString(_isReversedKey).arg(mappingIndex), mapper->isReversed());
-        settings.setValue(QString(_isClampingKey).arg(mappingIndex), mapper->IsClamping());
-
-        settings.setValue(QString(_isCheckKey).arg(mappingIndex), _checks[mappingIndex]);
-        settings.setValue(QString(_isCheckMinKey).arg(mappingIndex), _checkMins[mappingIndex]);
-        settings.setValue(QString(_isCheckMaxKey).arg(mappingIndex), _checkMaxs[mappingIndex]);
-    }
-}
-
-void RCMappingManager::_loadSettings() {
-    QSettings settings;
-
-    _isAdvancedMode = settings.value(QString(_isAdvancedModeKey), false).toBool();
-    emit isAdvancedModeChanged();
-
-    for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        _sourceIndexes[mappingIndex] = settings.value(QString(_sourceIndexKey).arg(mappingIndex), _sourceIndexes[mappingIndex]).toInt();
-        _optionIndexes[mappingIndex] = settings.value(QString(_optionIndexKey).arg(mappingIndex), _optionIndexes[mappingIndex]).toInt();
-        _manualSetFlags[mappingIndex] = settings.value(QString(_manualSetFlagKey).arg(mappingIndex), _manualSetFlags[mappingIndex]).toBool();
-    }
-
-    for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-        float inMin = settings.value(QString(_inMinKey).arg(mappingIndex), mapper->inMin()).toFloat();
-        float inMax = settings.value(QString(_inMaxKey).arg(mappingIndex), mapper->inMax()).toFloat();
-        float outMin = settings.value(QString(_outMinKey).arg(mappingIndex), mapper->outMin()).toFloat();
-        float outMax = settings.value(QString(_outMaxKey).arg(mappingIndex), mapper->outMax()).toFloat();
-        mapper->setRanges(inMin, inMax, outMin, outMax);
-
-        bool isReversed = settings.value(QString(_isReversedKey).arg(mappingIndex), mapper->isReversed()).toBool();
-        mapper->setIsReversed(isReversed);
-
-        bool IsClamping = settings.value(QString(_isClampingKey).arg(mappingIndex), mapper->IsClamping()).toBool();
-        mapper->setIsClamping(IsClamping);
-
-        _checks[mappingIndex] = settings.value(QString(_isCheckKey).arg(mappingIndex), _checks[mappingIndex]).toBool();
-        _checkMins[mappingIndex] = settings.value(QString(_isCheckMinKey).arg(mappingIndex), _checkMins[mappingIndex]).toFloat();
-        _checkMaxs[mappingIndex] = settings.value(QString(_isCheckMaxKey).arg(mappingIndex), _checkMaxs[mappingIndex]).toFloat();
-    }
-
-    _updateMappings();
-}
-
-void RCMappingManager::_updateMappings() {
-    for (int32_t mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        _updateMapping(mappingIndex);
-    }
-}
-
-void RCMappingManager::_updateMapping(int32_t mappingIndex) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "_updateMapping: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    if (_manualSetFlags[mappingIndex]) {
-        _updateMappingRanges(mappingIndex);
-    }
-    else {
-        resetMapping(mappingIndex);
-    }
-}
-
-void RCMappingManager::_updateMappingRanges(int32_t mappingIndex) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "_updateMappingRanges: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-
-    if (!_isMappingValid(mappingIndex)) {
-        mapper->setRanges(INT16_MIN, INT16_MAX, 1000, 2000);
-        mapper->resetValue();
-    }
-    else {
-        switch(static_cast<RCMappingSourceType>(_sourceIndexes[mappingIndex])) {
-            case RCMappingSourceType::JoystickButton: {
-                mapper->setRanges(0, 1, 1000, 2000);
-                break;
-            }
-            case RCMappingSourceType::JoystickAxis: {
-                mapper->setRanges(INT16_MIN, INT16_MAX, 1000, 2000);
-                break;
-            }
-            default:
-                mapper->setRanges(INT16_MIN, INT16_MAX, 1000, 2000);
-                mapper->resetValue();
-                return;
-        }
-    }
-
-    _saveSettings();
-}
-
-void RCMappingManager::calibrateMapping(int mappingIndex) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "calibrateMapping: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    _calibrationSeconds[mappingIndex] = 8;
-    emit calibrationSecondsChanged();
-
-    _manualSetFlags[mappingIndex] = true;
-    emit manualSetFlagsChanged();
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setInRange(std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity());
-
-    _calibrationTimers[mappingIndex]->start();
-}
-
-void RCMappingManager::stopCalibratingMapping(int mappingIndex) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "stopCalibratingMapping: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    _calibrationTimers[mappingIndex]->stop();
-
-    _calibrationSeconds[mappingIndex] = 0;
-    emit calibrationSecondsChanged();
-
-    _saveSettings();
-}
-
-void RCMappingManager::setInMin(int mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setInMin: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setInMin(value);
-
-    _saveSettings();
-}
-
-void RCMappingManager::setInMax(int mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setInMax: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setInMax(value);
-
-    _saveSettings();
-}
-
-void RCMappingManager::setOutMin(int mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setOutMin: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setOutMin(value);
-
-    _saveSettings();
-}
-
-void RCMappingManager::setOutMax(int mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setOutMax: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setOutMax(value);
-
-    _saveSettings();
-}
-
-void RCMappingManager::setIsReversed(int mappingIndex, bool state) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setIsReversed: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setIsReversed(state);
-
-    _saveSettings();
-}
-
-void RCMappingManager::setIsClamping(int mappingIndex, bool state) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setIsClamping: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setIsClamping(state);
-
-    _saveSettings();
-}
-
-void RCMappingManager::setCheck(int mappingIndex, bool state) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setCheck: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    if (_checks[mappingIndex] == state) {
-        return;
-    }
-
-    _checks[mappingIndex] = state;
-    emit checksChanged();
-
-    _saveSettings();
-}
-
-void RCMappingManager::setCheckMin(int mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setCheckMin: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    _checkMins[mappingIndex] = value;
-    emit checkMinsChanged();
-
-    _saveSettings();
-}
-
-void RCMappingManager::setCheckMax(int mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "setCheckMax: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    _checkMaxs[mappingIndex] = value;
-    emit checkMaxsChanged();
-
-    _saveSettings();
-}
-
-QString RCMappingManager::getValidationErrorString() {
-    auto getInputName = [this](qint32 channelIndex) -> QString {
-        static const std::array<QString, 8> inputNames = {
-            "Ось 0", "Ось 1", "Ось 2", "Ось 3",
-            "E",     "B",     "S2",    "C",
-        };
-
-        if (!_isMappingValid(channelIndex)) {
-            return QString("Не назначено");
-        }
-
-        const auto sourceType = static_cast<RCMappingSourceType>(_sourceIndexes[channelIndex]);
-        const qint32 optionIndex = _optionIndexes[channelIndex];
-
-        qint32 nameIndex = -1;
-        switch (sourceType) {
-        case RCMappingSourceType::JoystickAxis:
-            nameIndex = optionIndex;
-            break;
-        case RCMappingSourceType::JoystickButton:
-            nameIndex = 8 + optionIndex;
-            break;
-        default:
-            break;
-        }
-
-        if (nameIndex >= 0 && nameIndex < static_cast<qint32>(inputNames.size())) {
-            return inputNames[nameIndex];
-        }
-
-        switch (sourceType) {
-        case RCMappingSourceType::JoystickAxis:
-            return QString("Ось %1").arg(optionIndex);
-        case RCMappingSourceType::JoystickButton:
-            return QString("Кнопка %1").arg(optionIndex);
-        default:
-            return QString::number(optionIndex);
-        }
-    };
-
-    QString str;
-    for (qint32 i = 0; i < cMaxRcChannels; i++) {
-        if (!_checks[i]) {
-            continue;
-        }
-
-        const float value = getMappedValue(i);
-        if (value < _checkMins[i] || value > _checkMaxs[i]) {
-            const QString name = getInputName(i);
-
-            const QString line = QString(
-                                     "RC канал %1 получает данные от элемента управления '%2', "
-                                     "значение которого '%3' выходит за допустимый диапазон [%4; %5].\n")
-                                     .arg(i + 1)
-                                     .arg(name)
-                                     .arg(value)
-                                     .arg(static_cast<qint16>(_checkMins[i]))
-                                     .arg(static_cast<qint16>(_checkMaxs[i]));
-
-            str += line;
-        }
-    }
-    return str;
-}
-
-void RCMappingManager::resetMapping(int mappingIndex, bool save) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "resetMapping: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->setIsReversed(false);
-    mapper->setIsClamping(true);
-
-    _updateMappingRanges(mappingIndex);
-
-    mapper->resetValue();
-
-    _manualSetFlags[mappingIndex] = false;
-    emit manualSetFlagsChanged();
-
-    _calibrationTimers[mappingIndex]->stop();
-    _calibrationSeconds[mappingIndex] = 0;
-    emit calibrationSecondsChanged();
-
-    if (save) {
-        _saveSettings();
-    }
-}
-
-void RCMappingManager::_updateMappedValue(int32_t mappingIndex) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "_updateMappedValue: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-    mapper->remapValue();
-}
-
-bool RCMappingManager::_isMappingValid(int32_t mappingIndex) {
-    return (
-        mappingIndex >= 0 &&
-        mappingIndex < cMaxRcChannels &&
-        _sourceIndexes[mappingIndex] >= 0 &&
-        _sourceIndexes[mappingIndex] < static_cast<int32_t>(RCMappingSourceType::COUNT) &&
-        _optionIndexes[mappingIndex] >= 0 &&
-        _optionIndexes[mappingIndex] < _optionsList[_sourceIndexes[mappingIndex]].size()
-    ); 
-}
-
-void RCMappingManager::_setMappingRawValue(int32_t mappingIndex, float value) {
-    if (mappingIndex < 0 || mappingIndex >= cMaxRcChannels) {
-        qCWarning(RCMappingManagerLog) << "_setMappingRawValue: Mapping index out of range:" << mappingIndex;
-        return;
-    }
-
-    RCRangeMapper* mapper = _mappersModel[mappingIndex].value<RCRangeMapper*>();
-
-    if (_calibrationSeconds[mappingIndex] > 0) {
-        mapper->expandInputToFit(value);
-    }
-    
-    mapper->setRawValue(value);
+// ---------------------------------------------------------------------------
+// Runtime mapping
+// ---------------------------------------------------------------------------
+
+float RCMappingManager::getMappedValue(int idx, float def, bool allowInv) {
+    if (!_activeProfile) return def;
+    return _activeProfile->mappedValue(idx, def, allowInv);
 }
 
 void RCMappingManager::onAxisValuesPolled(QVector<int> values) {
-    for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        if (_sourceIndexes[mappingIndex] != static_cast<int32_t>(RCMappingSourceType::JoystickAxis)) continue;
-        int optionIndex = _optionIndexes[mappingIndex];
-        if (optionIndex < 0 || optionIndex >= values.size()) continue;
-        _setMappingRawValue(mappingIndex, static_cast<float>(values[optionIndex]));
+    if (!_activeProfile) return;
+    const auto src = _activeProfile->sourceIndexes();
+    const auto opt = _activeProfile->optionIndexes();
+    const int axisType = static_cast<int>(RCMappingSourceType::JoystickAxis);
+
+    for (int i = 0; i < cMaxRcChannels; i++) {
+        if (src[i] != axisType) continue;
+        if (opt[i] < 0 || opt[i] >= values.size()) continue;
+        _activeProfile->setRawValue(i, static_cast<float>(values[opt[i]]));
     }
 }
 
 void RCMappingManager::onButtonValuesPolled(QVector<int> values) {
-    for (int mappingIndex = 0; mappingIndex < cMaxRcChannels; mappingIndex++) {
-        if (_sourceIndexes[mappingIndex] != static_cast<int32_t>(RCMappingSourceType::JoystickButton)) continue;
-        int optionIndex = _optionIndexes[mappingIndex];
-        if (optionIndex < 0 || optionIndex >= values.size()) continue;
-        _setMappingRawValue(mappingIndex, static_cast<float>(values[optionIndex]));
+    if (!_activeProfile) return;
+    const auto src = _activeProfile->sourceIndexes();
+    const auto opt = _activeProfile->optionIndexes();
+    const int btnType = static_cast<int>(RCMappingSourceType::JoystickButton);
+
+    for (int i = 0; i < cMaxRcChannels; i++) {
+        if (src[i] != btnType) continue;
+        if (opt[i] < 0 || opt[i] >= values.size()) continue;
+        _activeProfile->setRawValue(i, static_cast<float>(values[opt[i]]));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+QString RCMappingManager::getValidationErrorString() {
+    if (!_activeProfile) return QString();
+    return _activeProfile->validationErrorString();
 }

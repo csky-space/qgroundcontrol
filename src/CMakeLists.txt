@@ -9,7 +9,6 @@ include_directories(
 	DropController
 	EKF
 	ServoController
-	SignalQualityMonitor
 	VideoManager
 	Vibration
 )
@@ -121,8 +120,22 @@ add_library(qgc
 	stable_headers.h
 	TerrainTile.cc
 	TerrainTile.h
+	AntennaController/AntennaAPI.cc
+	AntennaController/AntennaAPI.h
 	AntennaController/AntennaController.cc
 	AntennaController/AntennaController.h
+	AntennaController/AntennaEncryption.cc
+	AntennaController/AntennaEncryption.h
+	AntennaController/AntennaSettings.cc
+	AntennaController/AntennaSettings.h
+	AntennaController/AntennaTelemetry.cc
+	AntennaController/AntennaTelemetry.h
+	AntennaController/PersistentSocket.cc
+	AntennaController/PersistentSocket.h
+	AntennaController/TelemetryValue.cc
+	AntennaController/TelemetryValue.h
+	ShortcutManager/ShortcutManager.cc
+	ShortcutManager/ShortcutManager.h
 	CameraTester/CameraTester.cc
 	CameraTester/CameraTester.h
 	DataLossTester/DataLossTester.cc
@@ -141,14 +154,14 @@ add_library(qgc
 	EKF/EKFController.h
 	ServoController/ServoController.cc
 	ServoController/ServoController.h
-	SignalQualityMonitor/SignalQualityMonitor.cc
-	SignalQualityMonitor/SignalQualityMonitor.h
 	RCMappingManager/RCMappingManager.cc
 	RCMappingManager/RCMappingManager.h
 	RCMappingManager/RCMappingSourceType.cc
 	RCMappingManager/RCMappingSourceType.h
 	RCMappingManager/RCRangeMapper.cc
 	RCMappingManager/RCRangeMapper.h
+	RCMappingManager/RCMappingProfile.cc
+	RCMappingManager/RCMappingProfile.h
 )
 
 set_source_files_properties(QGCApplication.cc PROPERTIES COMPILE_DEFINITIONS APP_VERSION_STR="${APP_VERSION_STR}")
@@ -200,6 +213,7 @@ target_link_libraries(qgc
 	PUBLIC
 		Qt5::QuickWidgets
 		Qt5::Widgets
+		Qt5::WebSockets
 
 		ADSB
 		AnalyzeView

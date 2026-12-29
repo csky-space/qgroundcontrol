@@ -46,6 +46,10 @@ Item {
     property rect   _centerViewport:        Qt.rect(0, 0, width, height)
     property real   _rightPanelWidth:       ScreenTools.defaultFontPixelWidth * 30
     property alias  _gripperMenu:           gripperOptions
+    property var    _antennaController:     QGroundControl.antennaController ? QGroundControl.antennaController : null
+    property var    _antennaSettings:       _antennaController ? _antennaController.settings : null
+    property int    _minAntennaAngle:       _antennaSettings   ? _antennaSettings.minAngle   : -180;
+    property int    _maxAntennaAngle:       _antennaSettings   ? _antennaSettings.maxAngle   : 180;
 
     QGCToolInsets {
         id:                     _totalToolInsets
@@ -282,84 +286,6 @@ Item {
         property real range:              tiltMax - tiltMin
         property real targetTilt:         currentTilt
         property bool isTargetVisible:    false
-
-        Shortcut {
-            sequences: ["Num+8", "Num+Up"]
-            onActivated: {
-                if (!cameraTiltControl.gimbalController) {
-                    return;
-                }
-                let newTilt = cameraTiltControl.currentTilt + 5;
-                newTilt = Math.max(cameraTiltControl.tiltMin, Math.min(cameraTiltControl.tiltMax, newTilt));
-                cameraTiltControl.gimbalController.sendPitchBodyYaw(newTilt, cameraTiltControl.currentYaw);
-            }
-        }
-
-        Shortcut {
-            sequences: ["Num+5", "Num+Clear"]
-            onActivated: {
-                if (!cameraTiltControl.gimbalController) {
-                    return;
-                }
-                let newTilt = -45;
-                newTilt = Math.max(cameraTiltControl.tiltMin, Math.min(cameraTiltControl.tiltMax, newTilt));
-                cameraTiltControl.gimbalController.sendPitchBodyYaw(newTilt, cameraTiltControl.currentYaw);
-            }
-        }
-
-        Shortcut {
-            sequences: ["Num+2", "Num+Down"]
-            onActivated: {
-                if (!cameraTiltControl.gimbalController) {
-                    return;
-                }
-                let newTilt = cameraTiltControl.currentTilt - 5;
-                newTilt = Math.max(cameraTiltControl.tiltMin, Math.min(cameraTiltControl.tiltMax, newTilt));
-                cameraTiltControl.gimbalController.sendPitchBodyYaw(newTilt, cameraTiltControl.currentYaw);
-            }
-        }
-
-        Shortcut {
-            sequences: ["N"]
-            onActivated: {
-                if (QGroundControl.videoManager) {
-                    QGroundControl.videoManager.switchDayNight();
-                }
-            }
-        }
-
-        Shortcut {
-            sequences: ["T"]
-            onActivated: {
-                if (_activeVehicle) {
-                    _activeVehicle.setTurboModeState(!_activeVehicle.turboModeActive);
-                }
-            }
-        }
-
-        Shortcut {
-            sequences: ["C"]
-            onActivated: {
-                if (QGroundControl.videoManager) {
-                    QGroundControl.videoManager.crosshairEnabled = !QGroundControl.videoManager.crosshairEnabled;
-                }
-            }
-        }
-
-
-        Shortcut {
-            sequences: ["D"]
-            onActivated: {
-                if (_dropController) {
-                    if (_dropController.activeModeIndex === 0) {
-                        _dropController.setDropModeIndex(1);
-                    } else {
-                        _dropController.setDropModeIndex(0);
-                    }
-                }
-            }
-            property var _dropController: _activeVehicle ? _activeVehicle.dropController : null
-        }
 
         Rectangle {
             anchors.fill:         parent
@@ -689,6 +615,63 @@ Item {
     Component {
         id: preFlightChecklistPopup
         FlyViewPreFlightChecklistPopup {
+        }
+    }
+
+    Component.onCompleted: {
+        const sm = QGroundControl.shortcutManager
+        if (!sm) {
+            console.warn("[FlyView] shortcutManager is not available")
+            return
+        }
+        sm.registerShortcut("flyview.antennaLeft",  ["Num+4", "Num+Left"])
+        sm.registerShortcut("flyview.antennaRight", ["Num+6", "Num+Right"])
+        sm.registerShortcut("flyview.dayNight",     ["N"])
+        sm.registerShortcut("flyview.turbo",        ["T"])
+        sm.registerShortcut("flyview.crosshair",    ["C"])
+        sm.registerShortcut("flyview.drop",         ["D"])
+    }
+
+    Component.onDestruction: {
+        const sm = QGroundControl.shortcutManager
+        if (sm) sm.unregisterPrefix("flyview.")
+    }
+
+    Connections {
+        target: QGroundControl.shortcutManager
+        function onShortcutActivated(id) {
+            switch (id) {
+            case "flyview.antennaLeft":
+                if (_antennaController) {
+                    const target = Math.min(Math.max(_antennaController.currentAngle - 10,
+                                                    _minAntennaAngle),
+                                            _maxAntennaAngle)
+                    _antennaController.setCurrentAngle(target)
+                }
+                break
+            case "flyview.antennaRight":
+                if (_antennaController) {
+                    const target = Math.min(Math.max(_antennaController.currentAngle + 10,
+                                                    _minAntennaAngle),
+                                            _maxAntennaAngle)
+                    _antennaController.setCurrentAngle(target)
+                }
+                break
+            case "flyview.dayNight":
+                if (QGroundControl.videoManager) QGroundControl.videoManager.switchDayNight()
+                break
+            case "flyview.turbo":
+                if (_activeVehicle) _activeVehicle.setTurboModeState(!_activeVehicle.turboModeActive)
+                break
+            case "flyview.crosshair":
+                if (QGroundControl.videoManager)
+                    QGroundControl.videoManager.crosshairEnabled = !QGroundControl.videoManager.crosshairEnabled
+                break
+            case "flyview.drop":
+                const dc = _activeVehicle ? _activeVehicle.dropController : null
+                if (dc) dc.setDropModeIndex(dc.activeModeIndex === 0 ? 1 : 0)
+                break
+            }
         }
     }
 }

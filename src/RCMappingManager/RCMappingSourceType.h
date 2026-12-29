@@ -7,9 +7,12 @@
 #include <QString>
 
 enum class RCMappingSourceType : int32_t {
-    JoystickAxis = 0,
+    Unset = 0,
+    JoystickAxis,
     JoystickButton,
+    Fixed,
     COUNT
 };
 
-QString toString(RCMappingSourceType sourceType);
+QString toString(RCMappingSourceType t);
+RCMappingSourceType fromString(const QString& s);

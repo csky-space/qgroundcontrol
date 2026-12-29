@@ -276,7 +276,8 @@ QT += \
     widgets \
     xml \
     texttospeech \
-    core-private
+    core-private \
+    websockets
 
 # Multimedia only used if QVC is enabled
 !contains (DEFINES, QGC_DISABLE_UVC) {
@@ -684,9 +685,16 @@ HEADERS += \
     src/DataLossTester/TestMessageInfo.h \
     src/DataLossTester/TestRecord.h \
     src/DropController/DropController.h \
-    src/SignalQualityMonitor/SignalQualityMonitor.h \
+    src/AntennaController/AntennaSettings.h \
+    src/AntennaController/AntennaAPI.h \
+    src/AntennaController/AntennaEncryption.h \
+    src/AntennaController/AntennaTelemetry.h \
+    src/AntennaController/PersistentSocket.h \
+    src/AntennaController/TelemetryValue.h \
+    src/ShortcutManager/ShortcutManager.h \
     src/comm/TCPServerLink.h \
     src/RCMappingManager/RCMappingManager.h \
+    src/RCMappingManager/RCMappingProfile.h \
     src/RCMappingManager/RCMappingSourceType.h \
     src/RCMappingManager/RCRangeMapper.h \
     src/EKF/EKFController.h \
@@ -967,8 +975,15 @@ SOURCES += \
     src/DataLossTester/TestRecord.cc \
     src/DropController/DropController.cc \
     src/comm/TCPServerLink.cc \
-    src/SignalQualityMonitor/SignalQualityMonitor.cc \
+    src/AntennaController/AntennaSettings.cc \
+    src/AntennaController/AntennaAPI.cc \
+    src/AntennaController/AntennaEncryption.cc \
+    src/AntennaController/AntennaTelemetry.cc \
+    src/AntennaController/PersistentSocket.cc \
+    src/AntennaController/TelemetryValue.cc \
+    src/ShortcutManager/ShortcutManager.cc \
     src/RCMappingManager/RCMappingManager.cc \
+    src/RCMappingManager/RCMappingProfile.cc \
     src/RCMappingManager/RCMappingSourceType.cc \
     src/RCMappingManager/RCRangeMapper.cc \
     src/EKF/EKFController.cc \
